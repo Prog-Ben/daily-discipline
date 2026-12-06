@@ -3,14 +3,18 @@ package com.daily.discipline
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.daily.discipline.data.ReminderScheduler
 import com.daily.discipline.data.SettingsStore
 import com.daily.discipline.data.Task
 import com.daily.discipline.data.TaskRepository
 import com.daily.discipline.data.ThemeMode
+import com.daily.discipline.data.formatTime
 import com.daily.discipline.data.millisUntilMidnight
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -24,7 +28,8 @@ import kotlinx.coroutines.launch
  */
 class MainViewModel(
     private val repository: TaskRepository,
-    private val settings: SettingsStore
+    private val settings: SettingsStore,
+    private val scheduler: ReminderScheduler
 ) : ViewModel() {
 
     val tasks: StateFlow<List<Task>> = repository.tasks
@@ -35,6 +40,19 @@ class MainViewModel(
 
     val showCompletedTasks: StateFlow<Boolean> = settings.showCompletedTasks
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    /**
+     * One-shot notice after setting a task reminder, shown by the
+     * Today screen as a dismissible banner. Null when there is nothing
+     * to show. The two cases are honest: a reminder was set, or it was
+     * not set because reminders are switched off in Settings.
+     */
+    private val _reminderNotice = MutableStateFlow<String?>(null)
+    val reminderNotice: StateFlow<String?> = _reminderNotice.asStateFlow()
+
+    fun clearReminderNotice() {
+        _reminderNotice.value = null
+    }
 
     init {
         viewModelScope.launch {
@@ -76,6 +94,31 @@ class MainViewModel(
         viewModelScope.launch { repository.deleteTask(task) }
     }
 
+    /**
+     * Schedules a one-time reminder for a task at the next occurrence
+     * of the given time of day (today if it is still ahead, otherwise
+     * tomorrow). Setting a reminder for a task that already has one
+     * replaces it. The notice tells the user what happened — including
+     * when nothing was scheduled because reminders are off.
+     */
+    fun scheduleTaskReminder(task: Task, hour: Int, minute: Int) {
+        viewModelScope.launch {
+            val trigger = System.currentTimeMillis() +
+                ReminderScheduler.delayUntilNext(hour, minute)
+            val scheduled = scheduler.scheduleTaskReminder(task.id, task.title, trigger)
+            _reminderNotice.value = if (scheduled) {
+                "Reminder set for ${formatTime(trigger)}."
+            } else {
+                "Reminders are off — turn them on in Settings to set a reminder."
+            }
+        }
+    }
+
+    /** Inserts the demo sample tasks (first launch, or from Settings). */
+    fun insertDemoTasks() {
+        viewModelScope.launch { repository.insertDemoTasks() }
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
     }
@@ -83,12 +126,13 @@ class MainViewModel(
 
 class MainViewModelFactory(
     private val repository: TaskRepository,
-    private val settings: SettingsStore
+    private val settings: SettingsStore,
+    private val scheduler: ReminderScheduler
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MainViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return MainViewModel(repository, settings) as T
+            return MainViewModel(repository, settings, scheduler) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

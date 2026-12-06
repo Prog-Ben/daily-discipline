@@ -46,6 +46,10 @@ class SettingsStore(context: Context) {
     private val lastActiveDayKey = stringPreferencesKey("last_active_day")
     private val notificationsEnabledKey = booleanPreferencesKey("notifications_enabled")
     private val showCompletedTasksKey = booleanPreferencesKey("show_completed_tasks")
+    private val onboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
+    private val demoChoiceMadeKey = booleanPreferencesKey("demo_choice_made")
+    private val notificationPermissionAskedKey =
+        booleanPreferencesKey("notification_permission_asked")
 
     val themeMode: Flow<ThemeMode> = dataStore.data
         .catch { e ->
@@ -54,9 +58,9 @@ class SettingsStore(context: Context) {
         .map { prefs -> ThemeMode.fromName(prefs[themeModeKey]) }
 
     /**
-     * Master switch for reminders. There are no reminder schedules yet
-     * (they arrive in a later step), so this only stores the preference
-     * for now — it never pretends to control reminders that do not exist.
+     * Master switch for reminders. ReminderScheduler checks this before
+     * scheduling anything, and the Settings toggle cancels or restores
+     * the live schedules when it changes.
      */
     val notificationsEnabled: Flow<Boolean> = dataStore.data
         .catch { e ->
@@ -96,5 +100,53 @@ class SettingsStore(context: Context) {
 
     suspend fun setLastActiveDay(dayKey: String) {
         dataStore.edit { prefs -> prefs[lastActiveDayKey] = dayKey }
+    }
+
+    /**
+     * Whether the first-launch welcome tour has been finished (or
+     * skipped). False on a fresh install, so the tour shows once.
+     * The UI step calls [setOnboardingCompleted] when the tour ends
+     * and reads this to decide whether to show it on launch; Settings
+     * replays the tour by setting it back to false.
+     */
+    suspend fun isOnboardingCompleted(): Boolean =
+        dataStore.data.first()[onboardingCompletedKey] ?: false
+
+    suspend fun setOnboardingCompleted(completed: Boolean = true) {
+        dataStore.edit { prefs -> prefs[onboardingCompletedKey] = completed }
+    }
+
+    /**
+     * Whether the user has already chosen between "Explore the demo"
+     * and "Start with a clean workspace". False on a fresh install, so
+     * the choice is offered once, right after the welcome tour.
+     */
+    val demoChoiceMade: Flow<Boolean> = dataStore.data
+        .catch { e ->
+            if (e is IOException) emit(emptyPreferences()) else throw e
+        }
+        .map { prefs -> prefs[demoChoiceMadeKey] ?: false }
+
+    suspend fun setDemoChoiceMade(made: Boolean = true) {
+        dataStore.edit { prefs -> prefs[demoChoiceMadeKey] = made }
+    }
+
+    suspend fun isDemoChoiceMade(): Boolean =
+        dataStore.data.first()[demoChoiceMadeKey] ?: false
+
+    /**
+     * Whether the app has already asked for the notification permission
+     * (Android 13+). The request is made at most once per install: a
+     * denial is final and the app simply never shows notifications,
+     * rather than nagging on every launch.
+     */
+    val notificationPermissionAsked: Flow<Boolean> = dataStore.data
+        .catch { e ->
+            if (e is IOException) emit(emptyPreferences()) else throw e
+        }
+        .map { prefs -> prefs[notificationPermissionAskedKey] ?: false }
+
+    suspend fun setNotificationPermissionAsked() {
+        dataStore.edit { prefs -> prefs[notificationPermissionAskedKey] = true }
     }
 }

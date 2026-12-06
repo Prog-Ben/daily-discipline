@@ -31,4 +31,16 @@ interface TaskDao {
     /** Clears every completion for the new day. Titles and order are kept. */
     @Query("UPDATE tasks SET isCompleted = 0, completedAt = NULL")
     suspend fun resetAll()
+
+    /** How many tasks carry the given category (used for the demo marker). */
+    @Query("SELECT COUNT(*) FROM tasks WHERE category = :category")
+    suspend fun countByCategory(category: String): Int
+
+    /**
+     * Deletes every task with the given category. Used only for
+     * "Remove all demo data" ([com.daily.discipline.data.DEMO_CATEGORY]);
+     * nothing else ever deletes by category.
+     */
+    @Query("DELETE FROM tasks WHERE category = :category")
+    suspend fun deleteByCategory(category: String): Int
 }

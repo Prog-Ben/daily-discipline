@@ -19,6 +19,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.SettingsBrightness
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -27,6 +29,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -45,6 +48,7 @@ import com.daily.discipline.MainViewModel
 import com.daily.discipline.data.Task
 import com.daily.discipline.data.ThemeMode
 import com.daily.discipline.data.formatFullDate
+import java.util.Calendar
 
 /**
  * The Today screen: the whole Phase 1 app.
@@ -53,7 +57,7 @@ import com.daily.discipline.data.formatFullDate
  * - Incomplete tasks, then a collapsible Completed section. Tapping a
  *   task moves it between the two immediately; tapping a completed task
  *   undoes it.
- * - Long-press a task to rename or delete it.
+ * - Long-press a task to rename it, set a reminder, or delete it.
  * - A theme button in the top bar cycles System → Light → Dark.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,6 +70,7 @@ fun TodayScreen(
     val tasks by viewModel.tasks.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val showCompletedTasks by viewModel.showCompletedTasks.collectAsState()
+    val reminderNotice by viewModel.reminderNotice.collectAsState()
 
     val incomplete = tasks.filter { !it.isCompleted }
     val completed = tasks.filter { it.isCompleted }
@@ -75,6 +80,7 @@ fun TodayScreen(
 
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<Task?>(null) }
+    var reminderTask by remember { mutableStateOf<Task?>(null) }
     var completedExpanded by rememberSaveable { mutableStateOf(true) }
 
     Scaffold(
@@ -160,6 +166,35 @@ fun TodayScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            // One-shot feedback after setting a reminder (or finding out
+            // reminders are off). Dismissed with OK.
+            if (reminderNotice != null) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = reminderNotice!!,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { viewModel.clearReminderNotice() }) {
+                                Text("OK")
+                            }
+                        }
+                    }
+                }
+            }
 
             item {
                 Text(
@@ -191,7 +226,8 @@ fun TodayScreen(
                     task = task,
                     onToggle = { viewModel.toggleTask(it) },
                     onRename = { editingTask = it },
-                    onDelete = { viewModel.deleteTask(it) }
+                    onDelete = { viewModel.deleteTask(it) },
+                    onSetReminder = { reminderTask = it }
                 )
             }
 
@@ -246,7 +282,8 @@ fun TodayScreen(
                             task = task,
                             onToggle = { viewModel.toggleTask(it) },
                             onRename = { editingTask = it },
-                            onDelete = { viewModel.deleteTask(it) }
+                            onDelete = { viewModel.deleteTask(it) },
+                            onSetReminder = { reminderTask = it }
                         )
                     }
                 }
@@ -282,6 +319,25 @@ fun TodayScreen(
             onSave = { title, description, category, priority ->
                 viewModel.updateTask(task, title, description, category, priority)
                 editingTask = null
+            }
+        )
+    }
+
+    // Long-press → Set reminder: pick a time of day. The reminder fires
+    // at the next occurrence of that time (today if still ahead, else
+    // tomorrow). The picker opens at one hour from now.
+    reminderTask?.let { task ->
+        val initial = Calendar.getInstance().apply {
+            add(Calendar.HOUR_OF_DAY, 1)
+        }
+        AppTimePickerDialog(
+            title = "Set reminder",
+            initialHour = initial.get(Calendar.HOUR_OF_DAY),
+            initialMinute = initial.get(Calendar.MINUTE),
+            onDismiss = { reminderTask = null },
+            onConfirm = { hour, minute ->
+                viewModel.scheduleTaskReminder(task, hour, minute)
+                reminderTask = null
             }
         )
     }

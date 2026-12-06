@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,6 +24,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -35,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.daily.discipline.DataManagementViewModel
+import com.daily.discipline.OnboardingViewModel
 import com.daily.discipline.SettingsViewModel
 import com.daily.discipline.data.ThemeMode
 import com.daily.discipline.data.TimeCategories
@@ -43,20 +46,21 @@ import com.daily.discipline.data.TimeCategories
  * The Settings screen (brief section 13).
  *
  * Every control here does something real. The theme choice, the
- * notification master switch and the completed-tasks switch all write
- * to [com.daily.discipline.data.SettingsStore]; Data Management opens
- * the real export/import screen.
+ * notification master switch (which cancels or restores the live
+ * reminder schedules), the completed-tasks switch, the demo rows and
+ * "Replay introduction" all work; Data Management opens the real
+ * export/import screen.
  *
- * Things that do not exist yet — reminder schedules, editable
- * categories, a changeable reset time, demo mode and the welcome tour
- * — are shown as honest information text, never as switches or
- * buttons that would do nothing.
+ * Things that do not exist yet — editable categories and a changeable
+ * reset time — are shown as honest information text, never as switches
+ * or buttons that would do nothing.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     dataManagementViewModel: DataManagementViewModel,
+    onboardingViewModel: OnboardingViewModel,
     currentDestination: Destination,
     onDestinationSelected: (Destination) -> Unit
 ) {
@@ -75,6 +79,9 @@ fun SettingsScreen(
     val themeMode by viewModel.themeMode.collectAsState()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
     val showCompletedTasks by viewModel.showCompletedTasks.collectAsState()
+    val hasDemoTasks by viewModel.hasDemoTasks.collectAsState()
+    var showRemoveDemoConfirm by rememberSaveable { mutableStateOf(false) }
+    var demoRemovedMessage by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Settings") }) },
@@ -120,8 +127,9 @@ fun SettingsScreen(
                 SettingsCard {
                     SwitchRow(
                         title = "Reminders and notifications",
-                        detail = "Master switch for reminders. Reminder schedules " +
-                            "themselves arrive in a later update.",
+                        detail = "Master switch for reminders. Turning it off " +
+                            "cancels all scheduled reminders; turning it back " +
+                            "on restores them.",
                         checked = notificationsEnabled,
                         onCheckedChange = { viewModel.setNotificationsEnabled(it) }
                     )
@@ -210,22 +218,44 @@ fun SettingsScreen(
             item {
                 SettingsCard {
                     InfoRow(
-                        title = "Demo data",
-                        detail = "Demo data is not set up yet. A guided demo with " +
-                            "sample tasks is coming in a later update — it will " +
-                            "always be clearly marked, and it will never mix with " +
-                            "your real records."
+                        title = null,
+                        detail = "Demo tasks are sample tasks, always marked " +
+                            "as Demo. They never count toward your statistics."
                     )
+                    if (hasDemoTasks) {
+                        ActionRow(
+                            title = "Remove all demo data",
+                            detail = "Deletes the sample tasks. Your own tasks " +
+                                "are not affected.",
+                            onClick = { showRemoveDemoConfirm = true }
+                        )
+                    } else {
+                        ActionRow(
+                            title = "Add the sample tasks",
+                            detail = "Try the app with six sample tasks, marked " +
+                                "as Demo. You can remove them any time.",
+                            onClick = {
+                                viewModel.insertDemoTasks()
+                                demoRemovedMessage = false
+                            }
+                        )
+                    }
+                    if (!hasDemoTasks && demoRemovedMessage) {
+                        InfoRow(
+                            title = null,
+                            detail = "Demo tasks removed."
+                        )
+                    }
                 }
             }
 
             item { SectionTitle("Welcome tour") }
             item {
                 SettingsCard {
-                    InfoRow(
+                    ActionRow(
                         title = "Replay introduction",
-                        detail = "The welcome tour is coming in the next step. Once " +
-                            "it exists, you will be able to replay it from here."
+                        detail = "See the welcome tour again.",
+                        onClick = { onboardingViewModel.replayOnboarding() }
                     )
                 }
             }
@@ -281,6 +311,31 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showRemoveDemoConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRemoveDemoConfirm = false },
+            title = { Text("Remove all demo data?") },
+            text = {
+                Text(
+                    "The sample tasks will be deleted. Your own tasks, " +
+                        "history and tracked time are not affected."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removeAllDemoTasks()
+                        demoRemovedMessage = true
+                        showRemoveDemoConfirm = false
+                    }
+                ) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveDemoConfirm = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
@@ -353,6 +408,35 @@ private fun SwitchRow(
             )
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun ActionRow(title: String, detail: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Icon(
+            Icons.Filled.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

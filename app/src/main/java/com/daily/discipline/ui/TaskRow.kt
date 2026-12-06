@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -47,8 +48,8 @@ fun priorityLabel(priority: Int): String = when (priority) {
  * One task row.
  *
  * Tap anywhere (or the checkbox) to toggle it. Long-press opens a small
- * menu with Rename and Delete. Completed tasks show their completion time
- * and a line through the title.
+ * menu with Rename, Set reminder and Delete. Completed tasks show their
+ * completion time and a line through the title.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -57,6 +58,7 @@ fun TaskRow(
     onToggle: (Task) -> Unit,
     onRename: (Task) -> Unit,
     onDelete: (Task) -> Unit,
+    onSetReminder: (Task) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -151,6 +153,14 @@ fun TaskRow(
                     onRename(task)
                 },
                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) }
+            )
+            DropdownMenuItem(
+                text = { Text("Set reminder") },
+                onClick = {
+                    menuOpen = false
+                    onSetReminder(task)
+                },
+                leadingIcon = { Icon(Icons.Filled.Alarm, contentDescription = null) }
             )
             DropdownMenuItem(
                 text = { Text("Delete") },

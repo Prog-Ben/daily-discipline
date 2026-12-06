@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.daily.discipline.data.DayRecord
 import com.daily.discipline.data.DayRecordDao
+import com.daily.discipline.data.DEMO_CATEGORY
 import com.daily.discipline.data.Task
 import com.daily.discipline.data.TaskRepository
 import com.daily.discipline.data.TimeRepository
@@ -97,14 +98,17 @@ class InsightsViewModel(
      * rows so every pure Insights function can treat today like any
      * other day — including a day with no tasks yet, which contributes
      * nothing (an empty list would count as "no data", so today is only
-     * added when the task list is non-empty).
+     * added when the task list is non-empty). Demo tasks are filtered
+     * out first: samples must never become statistics that look like
+     * the user's own record (brief section 04).
      */
     val effectiveRecordsByDay: StateFlow<Map<String, List<DayRecord>>> =
         combine(_recordsByDay, todayTasks, _today) { records, tasks, today ->
-            if (tasks.isEmpty()) {
+            val realTasks = tasks.filter { it.category != DEMO_CATEGORY }
+            if (realTasks.isEmpty()) {
                 records
             } else {
-                records + (today to tasks.map { task ->
+                records + (today to realTasks.map { task ->
                     DayRecord(
                         dayKey = today,
                         taskTitle = task.title,

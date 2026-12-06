@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Notifications for task reminders and daily summaries. The
+         runtime request is made once, the first time the main screen
+         is reached on Android 13+; a denial is final and the app
+         keeps working without notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:allowBackup="true"
         android:label="Daily Discipline"

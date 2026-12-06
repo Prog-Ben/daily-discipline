@@ -49,5 +49,11 @@ dependencies {
     implementation 'androidx.datastore:datastore-preferences:1.1.1'
     ksp 'androidx.room:room-compiler:2.6.1'
 
+    // Background reminders (WorkManager). The main artifact, not the
+    // -ktx one: since 2.9.0 the -ktx artifact is empty and CoroutineWorker
+    // lives in work-runtime itself. 2.9.0 is a real stable release
+    // (Nov 2023); it needs minSdk 21, and this project targets 23.
+    implementation 'androidx.work:work-runtime:2.9.0'
+
     debugImplementation 'androidx.compose.ui:ui-tooling'
 }

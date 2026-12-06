@@ -25,6 +25,7 @@ import com.daily.discipline.DataManagementViewModel
 import com.daily.discipline.HistoryViewModel
 import com.daily.discipline.InsightsViewModel
 import com.daily.discipline.MainViewModel
+import com.daily.discipline.OnboardingViewModel
 import com.daily.discipline.SettingsViewModel
 import com.daily.discipline.TimeViewModel
 
@@ -90,7 +91,8 @@ fun MainScreen(
     insightsViewModel: InsightsViewModel,
     historyViewModel: HistoryViewModel,
     settingsViewModel: SettingsViewModel,
-    dataManagementViewModel: DataManagementViewModel
+    dataManagementViewModel: DataManagementViewModel,
+    onboardingViewModel: OnboardingViewModel
 ) {
     var destinationName by rememberSaveable { mutableStateOf(Destination.TODAY.name) }
     val destination = Destination.valueOf(destinationName)
@@ -120,6 +122,7 @@ fun MainScreen(
         Destination.SETTINGS -> SettingsScreen(
             viewModel = settingsViewModel,
             dataManagementViewModel = dataManagementViewModel,
+            onboardingViewModel = onboardingViewModel,
             currentDestination = destination,
             onDestinationSelected = select
         )

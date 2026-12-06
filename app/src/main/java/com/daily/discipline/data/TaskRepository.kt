@@ -2,6 +2,7 @@ package com.daily.discipline.data
 
 import android.content.Context
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -49,6 +50,11 @@ class TaskRepository(
 
     val tasks: Flow<List<Task>> = taskDao.getTasks()
 
+    /** True when at least one demo task (category "Demo") is on the list. */
+    val hasDemoTasks: Flow<Boolean> = tasks.map { list ->
+        list.any { task -> task.category == DEMO_CATEGORY }
+    }
+
     /** Runs once: legacy migration if the old app's data exists, else seed. */
     suspend fun initialize() {
         if (settings.isSeeded()) return
@@ -80,9 +86,12 @@ class TaskRepository(
                 return
             }
             if (last == today) return
-            // Snapshot yesterday before resetting it.
+            // Snapshot yesterday before resetting it. Demo tasks are
+            // not snapshotted: they are samples, not the user's genuine
+            // records, and must never appear in History or Insights.
             if (dayRecordDao.countForDay(last) == 0) {
                 val tasks = taskDao.getTasksOnce()
+                    .filter { task -> task.category != DEMO_CATEGORY }
                 dayRecordDao.insertAll(
                     tasks.map { task ->
                         DayRecord(
@@ -149,6 +158,26 @@ class TaskRepository(
         taskDao.delete(task)
         // The task's DayRecord snapshots keep its title, so past history
         // is not affected by deleting a task.
+    }
+
+    /**
+     * Inserts the six demo sample tasks (brief section 04), stamped
+     * with the demo marker. Only called after the user chose "Explore
+     * the demo" (first launch) or "Add the sample tasks" (Settings).
+     * A no-op when demo tasks already exist, so a double tap can never
+     * insert the samples twice.
+     */
+    suspend fun insertDemoTasks() {
+        if (taskDao.countByCategory(DEMO_CATEGORY) > 0) return
+        var nextOrder = taskDao.getMaxSortOrder() ?: -1
+        for (demo in DEMO_TASKS) {
+            taskDao.insert(demo.toTask(sortOrder = ++nextOrder))
+        }
+    }
+
+    /** Deletes exactly the demo tasks — nothing else. */
+    suspend fun removeAllDemoTasks() {
+        taskDao.deleteByCategory(DEMO_CATEGORY)
     }
 
     private suspend fun seedDefaults() {
