@@ -125,10 +125,14 @@ class MainActivity : ComponentActivity() {
             val themeMode by viewModel.themeMode.collectAsState()
             val onboardingCompleted by onboardingViewModel.completed.collectAsState()
             val demoChoiceMade by onboardingViewModel.demoChoiceMade.collectAsState()
+            // Capture the delegated state into plain locals first: a
+            // delegated property cannot be smart-cast after a null check.
+            val completed = onboardingCompleted
+            val choiceMade = demoChoiceMade
             DailyDisciplineTheme(darkTheme = themeMode.isDarkTheme()) {
                 BackHandler { moveTaskToBack(true) }
                 when {
-                    onboardingCompleted == null || demoChoiceMade == null -> {
+                    completed == null || choiceMade == null -> {
                         // The stored first-launch state is still loading:
                         // show a blank surface, never the wrong screen.
                         Box(
@@ -137,12 +141,12 @@ class MainActivity : ComponentActivity() {
                                 .background(MaterialTheme.colorScheme.background)
                         )
                     }
-                    !onboardingCompleted -> {
+                    !completed -> {
                         OnboardingScreen(
                             onFinished = { onboardingViewModel.completeOnboarding() }
                         )
                     }
-                    !demoChoiceMade -> {
+                    !choiceMade -> {
                         DemoChoiceScreen(
                             onExploreDemo = { viewModel.insertDemoTasks() },
                             onFinish = { onboardingViewModel.markDemoChoiceMade() }
