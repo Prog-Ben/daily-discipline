@@ -1,6 +1,7 @@
 package com.daily.discipline.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -62,16 +63,16 @@ fun SettingsScreen(
     dataManagementViewModel: DataManagementViewModel,
     onboardingViewModel: OnboardingViewModel,
     currentDestination: Destination,
-    onDestinationSelected: (Destination) -> Unit
+    onDestinationSelected: (Destination) -> Unit,
+    showDataManagement: Boolean,
+    onDataManagementChange: (Boolean) -> Unit
 ) {
-    var showDataManagement by rememberSaveable { mutableStateOf(false) }
-
     if (showDataManagement) {
         DataManagementScreen(
             viewModel = dataManagementViewModel,
             currentDestination = currentDestination,
             onDestinationSelected = onDestinationSelected,
-            onBack = { showDataManagement = false }
+            onBack = { onDataManagementChange(false) }
         )
         return
     }
@@ -104,8 +105,17 @@ fun SettingsScreen(
             item { SectionTitle("Appearance") }
             item {
                 SettingsCard {
+                    // "System" follows the phone's own theme, so picking it
+                    // can look like nothing changed when the phone already
+                    // uses that theme — the label and the line below say
+                    // so plainly, with the phone's current theme.
+                    val phoneDark = isSystemInDarkTheme()
                     ThemeOption(
-                        label = "Follow system",
+                        label = "System — follows your phone",
+                        detail = "Your phone is in " +
+                            (if (phoneDark) "dark" else "light") +
+                            " mode, so the app is " +
+                            (if (phoneDark) "dark" else "light") + ".",
                         selected = themeMode == ThemeMode.SYSTEM,
                         onClick = { viewModel.setThemeMode(ThemeMode.SYSTEM) }
                     )
@@ -184,7 +194,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { showDataManagement = true }
+                            .clickable { onDataManagementChange(true) }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -232,7 +242,7 @@ fun SettingsScreen(
                     } else {
                         ActionRow(
                             title = "Add the sample tasks",
-                            detail = "Try the app with six sample tasks, marked " +
+                            detail = "Try the app with three sample tasks, marked " +
                                 "as Demo. You can remove them any time.",
                             onClick = {
                                 viewModel.insertDemoTasks()
@@ -266,8 +276,8 @@ fun SettingsScreen(
                     InfoRow(
                         title = "How things work",
                         detail = "Add a task: tap + on the Today screen. Complete " +
-                            "a task: tap it once. Rename or delete a task: hold " +
-                            "it. Track time: use the stopwatch on the Time screen, " +
+                            "a task: tap it once. Rename or delete a task: tap " +
+                            "the ⋮ button on a task, or hold it. Track time: use the stopwatch on the Time screen, " +
                             "or add time by hand. Your progress: see the Insights " +
                             "screen. Your past days: see the History screen. " +
                             "Your data: back it up from Data management above."
@@ -368,7 +378,12 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun ThemeOption(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeOption(
+    label: String,
+    detail: String? = null,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -376,11 +391,19 @@ private fun ThemeOption(label: String, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = onClick)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 8.dp)
-        )
+        Column(modifier = Modifier.padding(start = 8.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 

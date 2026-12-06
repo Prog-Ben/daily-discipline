@@ -1,13 +1,16 @@
 package com.daily.discipline.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Today
@@ -30,12 +33,11 @@ import com.daily.discipline.SettingsViewModel
 import com.daily.discipline.TimeViewModel
 
 /**
- * The five destinations from the brief (section 05). All of them work —
- * Data Management lives inside Settings as a real sub-screen, not a
- * bottom-bar destination, because the brief's navigation has five
- * destinations and no more.
+ * The destinations. Home is first and is the default landing screen:
+ * a small dashboard with today's progress. Data Management lives
+ * inside Settings as a real sub-screen, not a bottom-bar destination.
  *
- * Navigation is plain state, not the navigation library: five screens
+ * Navigation is plain state, not the navigation library: six screens
  * need no NavController, no routes and no extra dependency. The stored
  * value is the enum NAME (a String) because rememberSaveable cannot
  * store an enum directly.
@@ -45,6 +47,7 @@ enum class Destination(
     val icon: ImageVector,
     val selectedIcon: ImageVector
 ) {
+    HOME("Home", Icons.Outlined.Home, Icons.Filled.Home),
     TODAY("Today", Icons.Outlined.Today, Icons.Filled.Today),
     TIME("Time", Icons.Outlined.Timer, Icons.Filled.Timer),
     INSIGHTS("Insights", Icons.Outlined.BarChart, Icons.Filled.BarChart),
@@ -83,6 +86,14 @@ fun AppBottomBar(
  * The app's root screen: holds the current destination and shows the
  * matching screen. Each screen keeps its own Scaffold (top bar, FAB)
  * and renders [AppBottomBar] as its bottom bar.
+ *
+ * Back navigation is a real stack: tapping a bottom-bar tab pushes the
+ * previous destination (never a duplicate of the one already showing),
+ * and the back button pops one step. The Data Management sub-screen
+ * inside Settings is part of that stack too — back closes it first,
+ * then pops to the previous tab. Only at the root (Home) with no
+ * sub-screen open does back call [onBackAtRoot], which minimizes the
+ * app instead of closing it.
  */
 @Composable
 fun MainScreen(
@@ -92,13 +103,35 @@ fun MainScreen(
     historyViewModel: HistoryViewModel,
     settingsViewModel: SettingsViewModel,
     dataManagementViewModel: DataManagementViewModel,
-    onboardingViewModel: OnboardingViewModel
+    onboardingViewModel: OnboardingViewModel,
+    onBackAtRoot: () -> Unit = {}
 ) {
-    var destinationName by rememberSaveable { mutableStateOf(Destination.TODAY.name) }
-    val destination = Destination.valueOf(destinationName)
-    val select: (Destination) -> Unit = { destinationName = it.name }
+    var stack by rememberSaveable { mutableStateOf(listOf(Destination.HOME.name)) }
+    var showDataManagement by rememberSaveable { mutableStateOf(false) }
+    val destination = Destination.valueOf(stack.last())
+    val select: (Destination) -> Unit = { next ->
+        showDataManagement = false
+        if (next.name != stack.last()) {
+            stack = stack + next.name
+        }
+    }
+
+    BackHandler {
+        when {
+            showDataManagement -> showDataManagement = false
+            stack.size > 1 -> stack = stack.dropLast(1)
+            else -> onBackAtRoot()
+        }
+    }
 
     when (destination) {
+        Destination.HOME -> HomeScreen(
+            mainViewModel = mainViewModel,
+            timeViewModel = timeViewModel,
+            insightsViewModel = insightsViewModel,
+            currentDestination = destination,
+            onDestinationSelected = select
+        )
         Destination.TODAY -> TodayScreen(
             viewModel = mainViewModel,
             currentDestination = destination,
@@ -124,7 +157,9 @@ fun MainScreen(
             dataManagementViewModel = dataManagementViewModel,
             onboardingViewModel = onboardingViewModel,
             currentDestination = destination,
-            onDestinationSelected = select
+            onDestinationSelected = select,
+            showDataManagement = showDataManagement,
+            onDataManagementChange = { showDataManagement = it }
         )
     }
 }

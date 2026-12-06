@@ -68,7 +68,10 @@ fun ManualEntryDialog(
     val scope = rememberCoroutineScope()
 
     var activity by remember { mutableStateOf(existing?.activityName ?: "") }
-    var category by remember { mutableStateOf(existing?.category ?: TimeCategories.STUDY) }
+    // No category selected for a new entry: tap a chip to select it,
+    // tap it again to undo. Saving with none selected stores "Other".
+    // Editing an existing session starts with its saved category.
+    var category by remember { mutableStateOf(existing?.category) }
     var dayKey by remember { mutableStateOf(existing?.dayKey ?: todayKey()) }
     var startHour by remember {
         mutableStateOf(existing?.let { hourOf(it.startMillis) } ?: hourOf(System.currentTimeMillis()))
@@ -150,7 +153,7 @@ fun ManualEntryDialog(
             when (
                 val preview = viewModel.previewManualEntry(
                     activityName = activity,
-                    category = category,
+                    category = TimeCategories.normalize(category),
                     dayKey = dayKey,
                     startMillis = startMillis,
                     endMillis = endMillis,
@@ -215,7 +218,10 @@ fun ManualEntryDialog(
                     for (option in TimeCategories.DEFAULTS) {
                         FilterChip(
                             selected = category == option,
-                            onClick = { category = option; clearWarning() },
+                            onClick = {
+                                category = if (category == option) null else option
+                                clearWarning()
+                            },
                             label = { Text(TimeCategories.displayName(option)) }
                         )
                     }
@@ -403,7 +409,7 @@ private suspend fun saveEntry(
     viewModel: TimeViewModel,
     existing: TimeSession?,
     activity: String,
-    category: String,
+    category: String?,
     dayKey: String,
     startMillis: Long,
     endMillis: Long,
@@ -411,10 +417,13 @@ private suspend fun saveEntry(
     description: String
 ): ManualEntryResult {
     val cleanDescription = description.trim().takeIf { it.isNotEmpty() }
+    // No category selected stores "Other" — the repository normalizes
+    // again, so this is belt and braces, never a different value.
+    val cleanCategory = TimeCategories.normalize(category)
     return if (existing == null) {
         viewModel.saveManualEntry(
             activityName = activity,
-            category = category,
+            category = cleanCategory,
             dayKey = dayKey,
             startMillis = startMillis,
             endMillis = endMillis,
@@ -426,7 +435,7 @@ private suspend fun saveEntry(
         viewModel.saveEditedSession(
             session = existing,
             activityName = activity,
-            category = category,
+            category = cleanCategory,
             dayKey = dayKey,
             startMillis = startMillis,
             endMillis = endMillis,

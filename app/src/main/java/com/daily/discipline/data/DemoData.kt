@@ -45,14 +45,11 @@ data class DemoTask(
 /** True when a task is one of the inserted demo tasks. */
 fun isDemoTask(task: Task): Boolean = task.category == DEMO_CATEGORY
 
-/** The brief's six neutral sample tasks, word for word (section 04). */
+/** Three neutral sample tasks, suited to everyone and every religion. */
 val DEMO_TASKS: List<DemoTask> = listOf(
     DemoTask("Organize my workspace"),
     DemoTask("Read for 30 minutes"),
-    DemoTask("Complete today's assignment"),
-    DemoTask("Exercise for 20 minutes"),
-    DemoTask("Review my weekly goals"),
-    DemoTask("Plan tomorrow")
+    DemoTask("Exercise for 20 minutes")
 )
 
 /**
@@ -66,7 +63,7 @@ data class DemoGuide(
     val body: String
 )
 
-/** The brief's eight guide topics, in its order (section 04). */
+/** The five core guide topics: add, complete, edit, track time, view statistics. */
 val DEMO_GUIDES: List<DemoGuide> = listOf(
     DemoGuide(
         title = "How to add a task",
@@ -81,16 +78,10 @@ val DEMO_GUIDES: List<DemoGuide> = listOf(
             "section to undo it."
     ),
     DemoGuide(
-        title = "How completed tasks move to another section",
-        body = "Incomplete and completed tasks live in two separate " +
-            "sections on the Today screen. Completing a task moves it " +
-            "down into Completed, with the time you finished it. The " +
-            "Completed section can be collapsed."
-    ),
-    DemoGuide(
-        title = "How to edit a task using long-press",
-        body = "Press and hold a task to open its options: rename it, " +
-            "change its details, or delete it."
+        title = "How to edit a task",
+        body = "Tap the ⋮ button on a task, or press and hold it, to open " +
+            "its options: rename it, change its details, set a reminder, " +
+            "or delete it."
     ),
     DemoGuide(
         title = "How to track time",
@@ -103,18 +94,5 @@ val DEMO_GUIDES: List<DemoGuide> = listOf(
         body = "Open the Insights tab. It shows your completion " +
             "percentage for the day, week and month, your current and " +
             "best streaks, your totals, and a calendar heatmap of past days."
-    ),
-    DemoGuide(
-        title = "How to export personal data",
-        body = "In Settings, open Data Management and tap Export my data. " +
-            "Choose where to save the backup file. Your data never leaves " +
-            "your device unless you choose to save it somewhere."
-    ),
-    DemoGuide(
-        title = "How to restore a backup",
-        body = "In Settings, open Data Management and tap Import backup. " +
-            "Pick a backup file you saved earlier, check the summary, " +
-            "and choose whether to replace or merge with your current " +
-            "data. Nothing is overwritten without your confirmation."
     )
 )

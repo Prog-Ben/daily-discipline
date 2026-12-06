@@ -55,8 +55,10 @@ import kotlinx.coroutines.launch
  * see [OnboardingViewModel]. While the stored first-launch state is
  * still loading, a blank surface shows instead of the wrong screen.
  *
- * The back button minimizes the app instead of closing it, so the app
- * stays running and reopens right where it was left.
+ * The back button minimizes the app instead of closing it — but only
+ * at the root. Inside the main screen, back goes one step back through
+ * the destinations (see [MainScreen]); during the welcome tour and
+ * the demo choice, back just minimizes, so it can never skip the tour.
  */
 class MainActivity : ComponentActivity() {
 
@@ -130,11 +132,13 @@ class MainActivity : ComponentActivity() {
             val completed = onboardingCompleted
             val choiceMade = demoChoiceMade
             DailyDisciplineTheme(darkTheme = themeMode.isDarkTheme()) {
-                BackHandler { moveTaskToBack(true) }
                 when {
                     completed == null || choiceMade == null -> {
                         // The stored first-launch state is still loading:
                         // show a blank surface, never the wrong screen.
+                        // Back just minimizes here — there is nothing to
+                        // go back to yet.
+                        BackHandler { moveTaskToBack(true) }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -142,11 +146,15 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     !completed -> {
+                        // Back minimizes during the tour — it must never
+                        // skip the welcome screens.
+                        BackHandler { moveTaskToBack(true) }
                         OnboardingScreen(
                             onFinished = { onboardingViewModel.completeOnboarding() }
                         )
                     }
                     !choiceMade -> {
+                        BackHandler { moveTaskToBack(true) }
                         DemoChoiceScreen(
                             onExploreDemo = { viewModel.insertDemoTasks() },
                             onFinish = { onboardingViewModel.markDemoChoiceMade() }
@@ -161,7 +169,8 @@ class MainActivity : ComponentActivity() {
                             historyViewModel = historyViewModel,
                             settingsViewModel = settingsViewModel,
                             dataManagementViewModel = dataManagementViewModel,
-                            onboardingViewModel = onboardingViewModel
+                            onboardingViewModel = onboardingViewModel,
+                            onBackAtRoot = { moveTaskToBack(true) }
                         )
                     }
                 }

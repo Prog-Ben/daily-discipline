@@ -45,7 +45,7 @@ sealed interface ManualEntryPreview {
  */
 class TimeViewModel(
     private val timeRepository: TimeRepository,
-    taskRepository: TaskRepository
+    private val taskRepository: TaskRepository
 ) : ViewModel() {
 
     val activeTimer: StateFlow<ActiveTimer?> = timeRepository.activeTimer
@@ -113,6 +113,27 @@ class TimeViewModel(
 
     fun deleteSession(session: TimeSession) {
         viewModelScope.launch { timeRepository.deleteSession(session) }
+    }
+
+    /**
+     * Creates a task and reports its new id, so the Time screen can
+     * link the stopwatch to the task that was just added ("Add a new
+     * task…" in the link menu). Runs on the main thread, so the
+     * callback may set Compose state directly.
+     */
+    fun addTaskAndLink(
+        title: String,
+        description: String?,
+        category: String?,
+        priority: Int,
+        onCreated: (Long) -> Unit
+    ) {
+        viewModelScope.launch {
+            val id = taskRepository.addTaskReturningId(
+                title, description, category, priority
+            )
+            onCreated(id)
+        }
     }
 
     /**

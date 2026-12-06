@@ -124,8 +124,21 @@ class TaskRepository(
         category: String?,
         priority: Int
     ) {
+        addTaskReturningId(title, description, category, priority)
+    }
+
+    /**
+     * Adds a task and returns its new row id, so the caller can link
+     * to it right away (the Time screen's "Add a new task…" item).
+     */
+    suspend fun addTaskReturningId(
+        title: String,
+        description: String?,
+        category: String?,
+        priority: Int
+    ): Long {
         val nextOrder = (taskDao.getMaxSortOrder() ?: -1) + 1
-        taskDao.insert(
+        return taskDao.insert(
             Task(
                 title = title,
                 description = description,
@@ -161,7 +174,7 @@ class TaskRepository(
     }
 
     /**
-     * Inserts the six demo sample tasks (brief section 04), stamped
+     * Inserts the three demo sample tasks (brief section 04), stamped
      * with the demo marker. Only called after the user chose "Explore
      * the demo" (first launch) or "Add the sample tasks" (Settings).
      * A no-op when demo tasks already exist, so a double tap can never

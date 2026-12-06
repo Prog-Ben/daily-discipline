@@ -73,7 +73,7 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setShowCompletedTasks(show) }
     }
 
-    /** Adds the six demo sample tasks (a no-op if they already exist). */
+    /** Adds the three demo sample tasks (a no-op if they already exist). */
     fun insertDemoTasks() {
         viewModelScope.launch { repository.insertDemoTasks() }
     }

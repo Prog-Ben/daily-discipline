@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -20,6 +21,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,9 +49,9 @@ fun priorityLabel(priority: Int): String = when (priority) {
 /**
  * One task row.
  *
- * Tap anywhere (or the checkbox) to toggle it. Long-press opens a small
- * menu with Rename, Set reminder and Delete. Completed tasks show their
- * completion time and a line through the title.
+ * Tap anywhere (or the checkbox) to toggle it. The ⋮ button — or a
+ * long-press — opens a small menu with Rename, Set reminder and Delete.
+ * Completed tasks show their completion time and a line through the title.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -138,6 +140,14 @@ fun TaskRow(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+                // Visible menu button: the options used to be
+                // long-press-only, and users could not find them.
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = "Task options"
+                    )
                 }
             }
         }

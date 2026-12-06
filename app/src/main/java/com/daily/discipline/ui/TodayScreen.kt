@@ -350,7 +350,9 @@ private fun ThemeMode.next(): ThemeMode = when (this) {
 }
 
 private fun ThemeMode.displayName(): String = when (this) {
-    ThemeMode.SYSTEM -> "System"
+    // The System choice follows the phone, so a tap on it can look
+    // like nothing changed when the phone already uses that theme.
+    ThemeMode.SYSTEM -> "System (follows your phone)"
     ThemeMode.LIGHT -> "Light"
     ThemeMode.DARK -> "Dark"
 }

@@ -327,16 +327,20 @@ private fun StopwatchCard(
     val timer by viewModel.activeTimer.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
 
+    // No category selected to start: tap a chip to select it, tap it
+    // again to undo. Saving with none selected stores "Other".
     var activity by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(TimeCategories.STUDY) }
+    var category by remember { mutableStateOf<String?>(null) }
     var linkedTaskId by remember { mutableStateOf<Long?>(null) }
     var taskMenuOpen by remember { mutableStateOf(false) }
+    var showAddTaskDialog by remember { mutableStateOf(false) }
 
     // The form clears only once the timer really started (not on tap, in
     // case the start is rejected), so a failed start never loses the input.
     LaunchedEffect(timer) {
         if (timer != null) {
             activity = ""
+            category = null
             linkedTaskId = null
         }
     }
@@ -375,7 +379,9 @@ private fun StopwatchCard(
                     for (option in TimeCategories.DEFAULTS) {
                         FilterChip(
                             selected = category == option,
-                            onClick = { category = option },
+                            onClick = {
+                                category = if (category == option) null else option
+                            },
                             label = { Text(TimeCategories.displayName(option)) }
                         )
                     }
@@ -412,13 +418,20 @@ private fun StopwatchCard(
                                 }
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text("Add a new task…") },
+                            onClick = {
+                                taskMenuOpen = false
+                                showAddTaskDialog = true
+                            }
+                        )
                     }
                 }
                 Button(
                     onClick = {
                         viewModel.startTimer(
                             activityName = activity.trim(),
-                            category = category,
+                            category = TimeCategories.normalize(category),
                             taskId = linkedTaskId,
                             description = null
                         )
@@ -505,6 +518,20 @@ private fun StopwatchCard(
                 }
             }
         }
+    }
+
+    // "Add a new task…" in the link menu: create the task and link the
+    // stopwatch to it right away.
+    if (showAddTaskDialog) {
+        AddTaskDialog(
+            onDismiss = { showAddTaskDialog = false },
+            onSave = { title, description, taskCategory, priority ->
+                viewModel.addTaskAndLink(title, description, taskCategory, priority) { newId ->
+                    linkedTaskId = newId
+                }
+                showAddTaskDialog = false
+            }
+        )
     }
 }
 

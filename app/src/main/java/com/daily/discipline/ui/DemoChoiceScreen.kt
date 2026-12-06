@@ -31,7 +31,7 @@ import com.daily.discipline.data.DEMO_GUIDES
  * after the welcome tour.
  *
  * Two honest options:
- * - "Explore the demo" inserts the six sample tasks and then shows the
+ * - "Explore the demo" inserts the three sample tasks and then shows the
  *   short how-to guides. The tasks are marked as Demo, they never
  *   count toward statistics, and they can be removed all at once from
  *   Settings → Demo mode.
@@ -68,7 +68,7 @@ fun DemoChoiceScreen(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Try the app with six sample tasks, or start with a " +
+            text = "Try the app with three sample tasks, or start with a " +
                 "clean workspace and add your own. The sample tasks are " +
                 "marked as Demo — they never count toward your " +
                 "statistics, and you can remove them all at any time " +
@@ -93,7 +93,7 @@ fun DemoChoiceScreen(
     }
 }
 
-/** The eight short how-to guides, shown after choosing the demo. */
+/** The five short how-to guides, shown after choosing the demo. */
 @Composable
 private fun DemoGuides(onDone: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -116,7 +116,7 @@ private fun DemoGuides(onDone: () -> Unit) {
             }
             item {
                 Text(
-                    text = "Six sample tasks are now on your Today screen, " +
+                    text = "Three sample tasks are now on your Today screen, " +
                         "marked as Demo. Here is how everything works:",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
