@@ -33,6 +33,9 @@ class MainViewModel(
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
 
+    val showCompletedTasks: StateFlow<Boolean> = settings.showCompletedTasks
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     init {
         viewModelScope.launch {
             repository.initialize()

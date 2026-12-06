@@ -44,12 +44,40 @@ class SettingsStore(context: Context) {
     private val themeModeKey = stringPreferencesKey("theme_mode")
     private val seededKey = booleanPreferencesKey("seeded")
     private val lastActiveDayKey = stringPreferencesKey("last_active_day")
+    private val notificationsEnabledKey = booleanPreferencesKey("notifications_enabled")
+    private val showCompletedTasksKey = booleanPreferencesKey("show_completed_tasks")
 
     val themeMode: Flow<ThemeMode> = dataStore.data
         .catch { e ->
             if (e is IOException) emit(emptyPreferences()) else throw e
         }
         .map { prefs -> ThemeMode.fromName(prefs[themeModeKey]) }
+
+    /**
+     * Master switch for reminders. There are no reminder schedules yet
+     * (they arrive in a later step), so this only stores the preference
+     * for now — it never pretends to control reminders that do not exist.
+     */
+    val notificationsEnabled: Flow<Boolean> = dataStore.data
+        .catch { e ->
+            if (e is IOException) emit(emptyPreferences()) else throw e
+        }
+        .map { prefs -> prefs[notificationsEnabledKey] ?: true }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[notificationsEnabledKey] = enabled }
+    }
+
+    /** Whether the Completed section stays visible on the Today screen. */
+    val showCompletedTasks: Flow<Boolean> = dataStore.data
+        .catch { e ->
+            if (e is IOException) emit(emptyPreferences()) else throw e
+        }
+        .map { prefs -> prefs[showCompletedTasksKey] ?: true }
+
+    suspend fun setShowCompletedTasks(show: Boolean) {
+        dataStore.edit { prefs -> prefs[showCompletedTasksKey] = show }
+    }
 
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { prefs -> prefs[themeModeKey] = mode.storageName() }

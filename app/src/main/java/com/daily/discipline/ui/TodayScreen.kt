@@ -65,6 +65,7 @@ fun TodayScreen(
 ) {
     val tasks by viewModel.tasks.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
+    val showCompletedTasks by viewModel.showCompletedTasks.collectAsState()
 
     val incomplete = tasks.filter { !it.isCompleted }
     val completed = tasks.filter { it.isCompleted }
@@ -194,55 +195,60 @@ fun TodayScreen(
                 )
             }
 
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { completedExpanded = !completedExpanded }
-                        .padding(top = 12.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Completed (${completed.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        imageVector = if (completedExpanded) {
-                            Icons.Filled.KeyboardArrowUp
-                        } else {
-                            Icons.Filled.KeyboardArrowDown
-                        },
-                        contentDescription = if (completedExpanded) {
-                            "Collapse completed tasks"
-                        } else {
-                            "Expand completed tasks"
-                        }
-                    )
-                }
-            }
-            if (completedExpanded) {
-                if (completed.isEmpty()) {
-                    item {
+            // The Completed section is hidden entirely when the user
+            // turned it off in Settings — the tasks are still there, and
+            // the percentage still counts them.
+            if (showCompletedTasks) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { completedExpanded = !completedExpanded }
+                            .padding(top = 12.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "Nothing completed yet today.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp),
-                            textAlign = TextAlign.Center
+                            text = "Completed (${completed.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = if (completedExpanded) {
+                                Icons.Filled.KeyboardArrowUp
+                            } else {
+                                Icons.Filled.KeyboardArrowDown
+                            },
+                            contentDescription = if (completedExpanded) {
+                                "Collapse completed tasks"
+                            } else {
+                                "Expand completed tasks"
+                            }
                         )
                     }
                 }
-                items(completed, key = { it.id }) { task ->
-                    TaskRow(
-                        task = task,
-                        onToggle = { viewModel.toggleTask(it) },
-                        onRename = { editingTask = it },
-                        onDelete = { viewModel.deleteTask(it) }
-                    )
+                if (completedExpanded) {
+                    if (completed.isEmpty()) {
+                        item {
+                            Text(
+                                text = "Nothing completed yet today.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                    items(completed, key = { it.id }) { task ->
+                        TaskRow(
+                            task = task,
+                            onToggle = { viewModel.toggleTask(it) },
+                            onRename = { editingTask = it },
+                            onDelete = { viewModel.deleteTask(it) }
+                        )
+                    }
                 }
             }
 

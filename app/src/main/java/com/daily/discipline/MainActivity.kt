@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import com.daily.discipline.data.AppDatabase
+import com.daily.discipline.data.BackupManager
 import com.daily.discipline.data.SettingsStore
 import com.daily.discipline.data.TaskRepository
 import com.daily.discipline.data.TimeDatabase
@@ -36,6 +37,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var viewModel: MainViewModel
     private lateinit var timeViewModel: TimeViewModel
     private lateinit var insightsViewModel: InsightsViewModel
+    private lateinit var historyViewModel: HistoryViewModel
+    private lateinit var settingsViewModel: SettingsViewModel
+    private lateinit var dataManagementViewModel: DataManagementViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +70,19 @@ class MainActivity : ComponentActivity() {
             this,
             InsightsViewModelFactory(repository, database.dayRecordDao(), timeRepository)
         )[InsightsViewModel::class.java]
+        historyViewModel = ViewModelProvider(
+            this,
+            HistoryViewModelFactory(database.dayRecordDao())
+        )[HistoryViewModel::class.java]
+        settingsViewModel = ViewModelProvider(
+            this,
+            SettingsViewModelFactory(settings)
+        )[SettingsViewModel::class.java]
+        val backupManager = BackupManager(database, timeDatabase, settings)
+        dataManagementViewModel = ViewModelProvider(
+            this,
+            DataManagementViewModelFactory(backupManager, applicationContext)
+        )[DataManagementViewModel::class.java]
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()
@@ -74,7 +91,10 @@ class MainActivity : ComponentActivity() {
                 MainScreen(
                     mainViewModel = viewModel,
                     timeViewModel = timeViewModel,
-                    insightsViewModel = insightsViewModel
+                    insightsViewModel = insightsViewModel,
+                    historyViewModel = historyViewModel,
+                    settingsViewModel = settingsViewModel,
+                    dataManagementViewModel = dataManagementViewModel
                 )
             }
         }
@@ -86,5 +106,6 @@ class MainActivity : ComponentActivity() {
         viewModel.ensureToday()
         // History only changes at the rollover, so reload it too.
         insightsViewModel.refresh()
+        historyViewModel.refresh()
     }
 }
