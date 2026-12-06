@@ -19,6 +19,13 @@ A small, offline Android checklist based on your handwritten habit plan.
 - Avoid vulgar words (online and offline)
 - Study for 5 hours
 
+## How it looks and feels
+- Top bar shows your completion percentage (for example 47%) with a slim progress bar underneath, plus "7 / 15 completed".
+- Each habit sits on its own soft rounded card. Tap it to mark it done — the card turns a gentle green and the text gets a line through it. Tap again to undo.
+- Add your own habits with the box at the bottom: type one in, tap Add, and it joins the list, counts toward the percentage, and resets at midnight like the rest.
+- The back button minimizes the app to the background instead of closing it, so it reopens right where you left it.
+- Warm paper background, soft dark text, and a calm teal accent.
+
 ## Daily reset
 - Checkmarks are saved locally on the phone.
 - The app clears the checklist at 12:00 AM local device time.
