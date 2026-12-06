@@ -132,7 +132,7 @@ class DataManagementViewModel(
         val state = _importState.value
         if (state !is ImportState.NeedsPassword) return
         viewModelScope.launch(Dispatchers.Default) {
-            validateBytes(state.bytes, password.toCharArray())
+            validateBytes(state.bytes, password)
         }
     }
 
@@ -146,7 +146,7 @@ class DataManagementViewModel(
         _importState.value = ImportState.Importing
         viewModelScope.launch(Dispatchers.IO) {
             when (val result = backupManager.importFrom(
-                state.bytes, mode, password?.toCharArray()
+                state.bytes, mode, password
             )) {
                 is ImportResult.Success -> _importState.value = ImportState.Done(result)
                 is ImportResult.Invalid -> _importState.value = ImportState.Error(result.reasons)
@@ -164,7 +164,7 @@ class DataManagementViewModel(
 
     private suspend fun validateBytes(bytes: ByteArray, password: CharArray?) {
         val validation = withContext(Dispatchers.Default) {
-            backupManager.validate(bytes, password?.toCharArray())
+            backupManager.validate(bytes, password)
         }
         _importState.value = when (validation) {
             is com.daily.discipline.data.BackupValidation.Valid ->
