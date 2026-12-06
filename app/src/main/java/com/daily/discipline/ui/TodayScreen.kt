@@ -58,7 +58,11 @@ import com.daily.discipline.data.formatFullDate
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TodayScreen(viewModel: MainViewModel) {
+fun TodayScreen(
+    viewModel: MainViewModel,
+    currentDestination: Destination = Destination.TODAY,
+    onDestinationSelected: (Destination) -> Unit = {}
+) {
     val tasks by viewModel.tasks.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
 
@@ -97,6 +101,9 @@ fun TodayScreen(viewModel: MainViewModel) {
             FloatingActionButton(onClick = { showAddDialog = true }) {
                 Icon(Icons.Filled.Add, contentDescription = "Add task")
             }
+        },
+        bottomBar = {
+            AppBottomBar(current = currentDestination, onSelect = onDestinationSelected)
         }
     ) { innerPadding ->
         LazyColumn(

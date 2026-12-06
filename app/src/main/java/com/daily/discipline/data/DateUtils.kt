@@ -28,3 +28,64 @@ fun millisUntilMidnight(): Long {
     }
     return maxOf(1000L, next.timeInMillis - System.currentTimeMillis())
 }
+
+/** Epoch millis for a local day key ("yyyy-MM-dd") at the given hour/minute (device timezone). */
+fun millisForDayAndTime(dayKey: String, hour: Int, minute: Int): Long {
+    val format = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply { isLenient = false }
+    val date = try {
+        format.parse(dayKey)
+    } catch (e: Exception) {
+        null
+    } ?: return System.currentTimeMillis()
+    return Calendar.getInstance().apply {
+        time = date
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
+/** Hour (0-23) of an epoch-millis timestamp in the device timezone. */
+fun hourOf(millis: Long): Int =
+    Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.HOUR_OF_DAY)
+
+/** Minute of an epoch-millis timestamp in the device timezone. */
+fun minuteOf(millis: Long): Int =
+    Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.MINUTE)
+
+/**
+ * UTC-midnight millis for a day key, for Material3 DatePicker state —
+ * the picker works in UTC, so a local parse would shift the date in
+ * timezones behind UTC. Null when the key is malformed.
+ */
+fun utcMillisForDayKey(dayKey: String): Long? {
+    val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = java.util.TimeZone.getTimeZone("UTC")
+        isLenient = false
+    }
+    return try {
+        format.parse(dayKey)?.time
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/** Day key for UTC-midnight millis, as returned by Material3 DatePicker. */
+fun utcDateKey(millis: Long): String {
+    val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = java.util.TimeZone.getTimeZone("UTC")
+    }
+    return format.format(Date(millis))
+}
+
+/** "6 Dec 2026" — short date for picker buttons and dialog rows. */
+fun formatShortDate(dayKey: String): String {
+    val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply { isLenient = false }
+    val date = try {
+        parsed.parse(dayKey)
+    } catch (e: Exception) {
+        null
+    } ?: return dayKey
+    return SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(date)
+}
