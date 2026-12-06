@@ -1,0 +1,287 @@
+package com.daily.discipline.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.SettingsBrightness
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.daily.discipline.MainViewModel
+import com.daily.discipline.data.Task
+import com.daily.discipline.data.ThemeMode
+import com.daily.discipline.data.formatFullDate
+
+/**
+ * The Today screen: the whole Phase 1 app.
+ *
+ * - Top bar with the completion percentage and task count.
+ * - Incomplete tasks, then a collapsible Completed section. Tapping a
+ *   task moves it between the two immediately; tapping a completed task
+ *   undoes it.
+ * - Long-press a task to rename or delete it.
+ * - A theme button in the top bar cycles System → Light → Dark.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TodayScreen(viewModel: MainViewModel) {
+    val tasks by viewModel.tasks.collectAsState()
+    val themeMode by viewModel.themeMode.collectAsState()
+
+    val incomplete = tasks.filter { !it.isCompleted }
+    val completed = tasks.filter { it.isCompleted }
+    val total = tasks.size
+    val done = completed.size
+    val percent = if (total == 0) 0 else (done * 100 / total)
+
+    var showAddDialog by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<Task?>(null) }
+    var completedExpanded by rememberSaveable { mutableStateOf(true) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Daily Discipline") },
+                actions = {
+                    IconButton(
+                        onClick = { viewModel.setThemeMode(themeMode.next()) },
+                        content = {
+                            Icon(
+                                imageVector = when (themeMode) {
+                                    ThemeMode.LIGHT -> Icons.Filled.LightMode
+                                    ThemeMode.DARK -> Icons.Filled.DarkMode
+                                    ThemeMode.SYSTEM -> Icons.Filled.SettingsBrightness
+                                },
+                                contentDescription = "Theme: ${themeMode.displayName()} (tap to change)"
+                            )
+                        }
+                    )
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showAddDialog = true }) {
+                Icon(Icons.Filled.Add, contentDescription = "Add task")
+            }
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = 96.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                Text(
+                    text = formatFullDate(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "$done / $total completed",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "$percent%",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            item {
+                LinearProgressIndicator(
+                    progress = { percent / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            }
+            item {
+                Text(
+                    text = "Your checklist resets automatically every day at 12:00 AM.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            item {
+                Text(
+                    text = "Incomplete (${incomplete.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+            if (incomplete.isEmpty()) {
+                item {
+                    Text(
+                        text = if (total == 0) {
+                            "No tasks yet. Tap + to add one."
+                        } else {
+                            "All done for today — nice work."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            items(incomplete, key = { it.id }) { task ->
+                TaskRow(
+                    task = task,
+                    onToggle = { viewModel.toggleTask(it) },
+                    onRename = { editingTask = it },
+                    onDelete = { viewModel.deleteTask(it) }
+                )
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { completedExpanded = !completedExpanded }
+                        .padding(top = 12.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Completed (${completed.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = if (completedExpanded) {
+                            Icons.Filled.KeyboardArrowUp
+                        } else {
+                            Icons.Filled.KeyboardArrowDown
+                        },
+                        contentDescription = if (completedExpanded) {
+                            "Collapse completed tasks"
+                        } else {
+                            "Expand completed tasks"
+                        }
+                    )
+                }
+            }
+            if (completedExpanded) {
+                if (completed.isEmpty()) {
+                    item {
+                        Text(
+                            text = "Nothing completed yet today.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                items(completed, key = { it.id }) { task ->
+                    TaskRow(
+                        task = task,
+                        onToggle = { viewModel.toggleTask(it) },
+                        onRename = { editingTask = it },
+                        onDelete = { viewModel.deleteTask(it) }
+                    )
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Small steps. Every day.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        AddTaskDialog(
+            onDismiss = { showAddDialog = false },
+            onSave = { title, description, category, priority ->
+                viewModel.addTask(title, description, category, priority)
+                showAddDialog = false
+            }
+        )
+    }
+
+    editingTask?.let { task ->
+        AddTaskDialog(
+            existing = task,
+            onDismiss = { editingTask = null },
+            onSave = { title, description, category, priority ->
+                viewModel.updateTask(task, title, description, category, priority)
+                editingTask = null
+            }
+        )
+    }
+}
+
+private fun ThemeMode.next(): ThemeMode = when (this) {
+    ThemeMode.SYSTEM -> ThemeMode.LIGHT
+    ThemeMode.LIGHT -> ThemeMode.DARK
+    ThemeMode.DARK -> ThemeMode.SYSTEM
+}
+
+private fun ThemeMode.displayName(): String = when (this) {
+    ThemeMode.SYSTEM -> "System"
+    ThemeMode.LIGHT -> "Light"
+    ThemeMode.DARK -> "Dark"
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Window theme only. All in-app styling is done in Compose
+  (ui/theme/Theme.kt); this just sets the window background shown
+  behind Compose during a cold start, so the app does not flash a
+  mismatched colour. The dark variant lives in values-night/colors.xml.
+-->
+<resources>
+    <style name="Theme.DailyDiscipline" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:statusBarColor">@color/window_background</item>
+    </style>
+</resources>
