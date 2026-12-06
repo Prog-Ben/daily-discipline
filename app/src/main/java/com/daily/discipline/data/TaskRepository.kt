@@ -62,7 +62,7 @@ class TaskRepository(
             } else {
                 seedDefaults()
             }
-            settings.setSeeded(true)
+            settings.setSeeded()
         }
     }
 
