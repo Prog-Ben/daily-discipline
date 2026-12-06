@@ -111,6 +111,11 @@ fun OnboardingScreen(onFinished: () -> Unit) {
             // sits behind the phone's navigation bar and looks cut off,
             // and Skip sits under the status bar.
             .safeDrawingPadding()
+            // Paint our own background from the app theme: the window
+            // background follows the PHONE's night mode, so without this
+            // a Light theme on a dark phone shows dark text on a dark
+            // background (unreadable heading).
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         Row(
@@ -125,62 +130,77 @@ fun OnboardingScreen(onFinished: () -> Unit) {
             }
         }
 
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.weight(1f)
-        ) { page ->
-            OnboardingPage(slide = ONBOARDING_SLIDES[page])
-        }
-
-        Row(
+        // The whole group (slide + dots + buttons) sits together,
+        // centred in the remaining space: the message is never far
+        // above the buttons, and the buttons never hug the bottom edge.
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp),
-            horizontalArrangement = Arrangement.Center
+                .weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            for (index in ONBOARDING_SLIDES.indices) {
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 4.dp)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (index == pagerState.currentPage) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            }
-                        )
-                )
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(320.dp)
+            ) { page ->
+                OnboardingPage(slide = ONBOARDING_SLIDES[page])
             }
-        }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (pagerState.currentPage > 0) {
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                        }
-                    }
-                ) { Text("Back") }
-            } else {
-                Spacer(modifier = Modifier.size(64.dp, 48.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                for (index in ONBOARDING_SLIDES.indices) {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (index == pagerState.currentPage) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                }
+                            )
+                    )
+                }
             }
-            Spacer(modifier = Modifier.weight(1f))
-            if (isLastPage) {
-                Button(onClick = onFinished) { Text("GET STARTED") }
-            } else {
-                Button(
-                    onClick = {
-                        scope.launch {
-                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (pagerState.currentPage > 0) {
+                    TextButton(
+                        onClick = {
+                            scope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                            }
                         }
-                    }
-                ) { Text("Next") }
+                    ) { Text("Back") }
+                } else {
+                    Spacer(modifier = Modifier.size(64.dp, 48.dp))
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (isLastPage) {
+                    Button(onClick = onFinished) { Text("GET STARTED") }
+                } else {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                            }
+                        }
+                    ) { Text("Next") }
+                }
             }
         }
     }
@@ -188,15 +208,13 @@ fun OnboardingScreen(onFinished: () -> Unit) {
 
 @Composable
 private fun OnboardingPage(slide: OnboardingSlide) {
-    // Bottom-aligned inside the pager, just above the dots and the
-    // Back/Next row: on a tall phone the content used to float in the
-    // middle of a big empty area, far away from the buttons.
+    // Centred inside the pager: the pager itself now sits in a group
+    // with the dots and buttons, so the slide is never pushed to the
+    // bottom of a tall screen.
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 24.dp),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Bottom
+        verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier

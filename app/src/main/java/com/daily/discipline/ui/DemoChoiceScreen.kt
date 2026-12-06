@@ -1,5 +1,6 @@
 package com.daily.discipline.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,6 +61,9 @@ fun DemoChoiceScreen(
             // Edge-to-edge drawing: keep the choice buttons clear of the
             // phone's navigation bar and the title clear of the status bar.
             .safeDrawingPadding()
+            // Same theme-background fix as the tour: the window background
+            // follows the phone's night mode, not the app theme.
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -104,6 +108,8 @@ private fun DemoGuides(onDone: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
+            // Same theme-background fix as the tour.
+            .background(MaterialTheme.colorScheme.background)
     ) {
         LazyColumn(
             modifier = Modifier.weight(1f),
