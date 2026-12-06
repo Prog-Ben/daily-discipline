@@ -61,9 +61,9 @@ data class TimeSession(
     val description: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 ) {
-    @Ignore
+    @get:Ignore
     val isRunning: Boolean get() = endMillis == null
 
-    @Ignore
+    @get:Ignore
     val isFinished: Boolean get() = endMillis != null && durationMillis != null
 }

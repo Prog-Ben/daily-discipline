@@ -106,7 +106,8 @@ fun TimeScreen(
     // Ticks once a second while a timer runs, so the elapsed time moves.
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(timer) {
-        if (timer != null && !timer.isPaused) {
+        val currentTimer = timer
+        if (currentTimer != null && !currentTimer.isPaused) {
             while (true) {
                 delay(1000)
                 nowMillis = System.currentTimeMillis()
