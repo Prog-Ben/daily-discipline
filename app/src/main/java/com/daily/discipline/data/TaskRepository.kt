@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** The 15 default habits shipped with the app, in display order. */
+/** The 15 default habits the app originally shipped with, in display order. Kept only for the legacy migration below, which maps the old Java app's habit_0..14 checkmarks by index. */
 val DEFAULT_HABIT_TITLES = listOf(
     "Be truthful (no lying)",
     "Overcome laziness",
@@ -25,10 +25,33 @@ val DEFAULT_HABIT_TITLES = listOf(
     "Study for 5 hours"
 )
 
+/** The default habits a fresh install gets now: only the five Ben actually does (his choice, 2026-12-06). */
+val CURRENT_DEFAULT_TITLES = listOf(
+    "Be truthful (no lying)",
+    "Stay calm",
+    "Save money",
+    "Stay physically fit",
+    "Study for 5 hours"
+)
+
+/** Defaults Ben asked to drop (2026-12-06). Trimmed from existing installs while still incomplete; the "Link to task" list follows automatically, since it shows the live tasks. */
+val REMOVED_DEFAULT_TITLES = listOf(
+    "Overcome laziness",
+    "Talk less; listen more",
+    "Pray 5 times",
+    "Read the Quran",
+    "Recite daily duas",
+    "Control emotions",
+    "Control feelings",
+    "React less; think first",
+    "Do morning exercise",
+    "Avoid vulgar words (online and offline)"
+)
+
 /**
  * Single place that owns task data.
  *
- * - Seeds the 15 default habits on first run.
+ * - Seeds the 5 default habits on first run.
  * - Migrates the old Java version's SharedPreferences data (the 15 habits'
  *   checkmarks plus any custom tasks Ben added) into Room once, so nothing
  *   is lost when updating from the previous build.
@@ -88,6 +111,18 @@ class TaskRepository(
      */
     suspend fun ensureToday() {
         rolloverMutex.withLock {
+            // One-time trim of the removed defaults (Ben, 2026-12-06):
+            // keep only the five habits he actually does. Only tasks
+            // still incomplete are deleted, so a habit he ever completed
+            // is never lost; custom tasks, demo tasks and history are
+            // untouched. Guarded by a SettingsStore flag, so this runs
+            // once per install. (Inline here, not a separate function:
+            // the mutex is not reentrant, so a helper taking the lock
+            // could never be called from inside this block.)
+            if (!settings.isDefaultTasksTrimmed()) {
+                taskDao.deleteIncompleteByTitles(REMOVED_DEFAULT_TITLES)
+                settings.setDefaultTasksTrimmed()
+            }
             val today = appDayKey(
                 System.currentTimeMillis(),
                 settings.resetHour(),
@@ -245,7 +280,7 @@ class TaskRepository(
     }
 
     private suspend fun seedDefaults() {
-        DEFAULT_HABIT_TITLES.forEachIndexed { index, title ->
+        CURRENT_DEFAULT_TITLES.forEachIndexed { index, title ->
             taskDao.insert(
                 Task(title = title, isRecurring = true, sortOrder = index)
             )

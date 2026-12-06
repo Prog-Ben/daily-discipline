@@ -43,4 +43,13 @@ interface TaskDao {
      */
     @Query("DELETE FROM tasks WHERE category = :category")
     suspend fun deleteByCategory(category: String): Int
+
+    /**
+     * Deletes incomplete tasks whose titles are in the given list.
+     * Used once for the default-task trim (see TaskRepository): only
+     * tasks never completed are removed, so nothing the user actually
+     * did is ever lost.
+     */
+    @Query("DELETE FROM tasks WHERE isCompleted = 0 AND title IN (:titles)")
+    suspend fun deleteIncompleteByTitles(titles: List<String>): Int
 }

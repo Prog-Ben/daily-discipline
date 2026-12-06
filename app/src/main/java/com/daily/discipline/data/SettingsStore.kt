@@ -54,6 +54,7 @@ class SettingsStore(context: Context) {
     private val resetHourKey = intPreferencesKey("reset_hour")
     private val resetMinuteKey = intPreferencesKey("reset_minute")
     private val timeCategoriesKey = stringPreferencesKey("time_categories")
+    private val defaultTasksTrimmedKey = booleanPreferencesKey("default_tasks_trimmed")
 
     val themeMode: Flow<ThemeMode> = dataStore.data
         .catch { e ->
@@ -96,6 +97,19 @@ class SettingsStore(context: Context) {
 
     suspend fun setSeeded() {
         dataStore.edit { prefs -> prefs[seededKey] = true }
+    }
+
+    /**
+     * Whether the one-time trim of the removed default tasks has run
+     * (Ben, 2026-12-06: keep only the five habits he actually does).
+     * False on a fresh install and on older installs, so the trim runs
+     * once the first time the app starts after the update.
+     */
+    suspend fun isDefaultTasksTrimmed(): Boolean =
+        dataStore.data.first()[defaultTasksTrimmedKey] ?: false
+
+    suspend fun setDefaultTasksTrimmed() {
+        dataStore.edit { prefs -> prefs[defaultTasksTrimmedKey] = true }
     }
 
     /** Local-day key ("yyyy-MM-dd") the app last rolled over on, or null. */
