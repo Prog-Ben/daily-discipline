@@ -55,7 +55,6 @@ import com.daily.discipline.data.formatFullDate
 import com.daily.discipline.data.formatResetTime
 import java.util.Calendar
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.longPressDraggableHandle
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**

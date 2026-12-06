@@ -162,6 +162,7 @@ fun TimeScreen(
             item {
                 StopwatchCard(
                     viewModel = viewModel,
+                    categories = categories,
                     timerError = timerError,
                     nowMillis = nowMillis,
                     onDiscardClick = { showDiscardConfirm = true }
@@ -340,6 +341,7 @@ fun TimeScreen(
 @Composable
 private fun StopwatchCard(
     viewModel: TimeViewModel,
+    categories: List<String>,
     timerError: String?,
     nowMillis: Long,
     onDiscardClick: () -> Unit
