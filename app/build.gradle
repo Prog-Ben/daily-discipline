@@ -5,6 +5,20 @@ plugins {
     id 'com.google.devtools.ksp'
 }
 
+// Release signing comes ONLY from environment variables, never from
+// values in this file or in the repo. CI sets them from GitHub secrets
+// (see .github/workflows/release.yml and RELEASE.md); a local release
+// build sets them in the shell before running Gradle. When ANY of the
+// four is missing, the release build stays unsigned instead of failing
+// configuration, so assembleDebug and unsigned bundleRelease smoke
+// builds keep working on machines without a keystore.
+def releaseKeystorePath = System.getenv('KEYSTORE_PATH')
+def releaseKeystorePassword = System.getenv('KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('KEY_ALIAS')
+def releaseKeyPassword = System.getenv('KEY_PASSWORD')
+def hasReleaseSigning = releaseKeystorePath && releaseKeystorePassword &&
+        releaseKeyAlias && releaseKeyPassword
+
 android {
     namespace 'com.daily.discipline'
     compileSdk 35
@@ -13,8 +27,37 @@ android {
         applicationId 'com.daily.discipline'
         minSdk 23
         targetSdk 35
-        versionCode 1
+        versionCode 2
         versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            // Only populated when all four env vars are present. An
+            // empty signing config is valid Gradle: it is simply never
+            // applied (see the release buildType below).
+            if (hasReleaseSigning) {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles(getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro')
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+            // Otherwise the release build is UNSIGNED (bundleRelease
+            // still runs and produces an AAB; it just cannot be
+            // uploaded to Play as-is). That is intentional: CI labels
+            // that artifact "unsigned" rather than failing the job.
+        }
     }
 
     compileOptions {
@@ -54,6 +97,13 @@ dependencies {
     // lives in work-runtime itself. 2.9.0 is a real stable release
     // (Nov 2023); it needs minSdk 21, and this project targets 23.
     implementation 'androidx.work:work-runtime:2.9.0'
+
+    // Drag-and-drop reorder of tasks on Today (Phase 4). Calvin's
+    // reorderable library, version 3.1.0 — the version its README
+    // documents. Do NOT use the old aclassen API (detectReorder /
+    // .reorderable(state) / state.listState): that is a different
+    // library and those symbols do not exist in this one.
+    implementation 'sh.calvin.reorderable:reorderable:3.1.0'
 
     debugImplementation 'androidx.compose.ui:ui-tooling'
 }

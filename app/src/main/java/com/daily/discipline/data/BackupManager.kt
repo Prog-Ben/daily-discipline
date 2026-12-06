@@ -431,7 +431,8 @@ private fun Task.toBackup(): BackupTask = BackupTask(
     isCompleted = isCompleted,
     completedAt = completedAt,
     createdAt = createdAt,
-    sortOrder = sortOrder
+    sortOrder = sortOrder,
+    targetMinutes = targetMinutes
 )
 
 private fun DayRecord.toBackup(): BackupDayRecord = BackupDayRecord(

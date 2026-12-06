@@ -75,17 +75,34 @@ class TaskRepository(
     /**
      * Called on start, on resume, and by the midnight watcher. If the
      * stored day is not today, yesterday is snapshotted into history and
-     * every task is reset for the new day. Safe to call often.
+     * every recurring task is reset for the new day. One-time tasks are
+     * never reset: a completed one-time task stays completed, and an
+     * incomplete one-time task simply carries over. Safe to call often.
+     *
+     * The "day" is the app day for the configured reset time (see
+     * [appDayKey]): with the default midnight reset it is the calendar
+     * day. If the user moved the reset time later so the current app
+     * day now has an *earlier* key than the stored one, the new key is
+     * adopted without snapshotting or resetting — changing the reset
+     * time must never wipe today's progress.
      */
     suspend fun ensureToday() {
         rolloverMutex.withLock {
-            val today = todayKey()
+            val today = appDayKey(
+                System.currentTimeMillis(),
+                settings.resetHour(),
+                settings.resetMinute()
+            )
             val last = settings.lastActiveDay()
             if (last == null) {
                 settings.setLastActiveDay(today)
                 return
             }
             if (last == today) return
+            if (today < last) {
+                settings.setLastActiveDay(today)
+                return
+            }
             // Snapshot yesterday before resetting it. Demo tasks are
             // not snapshotted: they are samples, not the user's genuine
             // records, and must never appear in History or Insights.
@@ -103,7 +120,7 @@ class TaskRepository(
                     }
                 )
             }
-            taskDao.resetAll()
+            taskDao.resetRecurring()
             settings.setLastActiveDay(today)
         }
     }
@@ -122,9 +139,11 @@ class TaskRepository(
         title: String,
         description: String?,
         category: String?,
-        priority: Int
+        priority: Int,
+        isRecurring: Boolean = true,
+        targetMinutes: Int? = null
     ) {
-        addTaskReturningId(title, description, category, priority)
+        addTaskReturningId(title, description, category, priority, isRecurring, targetMinutes)
     }
 
     /**
@@ -135,7 +154,9 @@ class TaskRepository(
         title: String,
         description: String?,
         category: String?,
-        priority: Int
+        priority: Int,
+        isRecurring: Boolean = true,
+        targetMinutes: Int? = null
     ): Long {
         val nextOrder = (taskDao.getMaxSortOrder() ?: -1) + 1
         return taskDao.insert(
@@ -144,8 +165,9 @@ class TaskRepository(
                 description = description,
                 category = category,
                 priority = priority,
-                isRecurring = true,
-                sortOrder = nextOrder
+                isRecurring = isRecurring,
+                sortOrder = nextOrder,
+                targetMinutes = targetMinutes?.takeIf { it > 0 }
             )
         )
     }
@@ -155,16 +177,45 @@ class TaskRepository(
         title: String,
         description: String?,
         category: String?,
-        priority: Int
+        priority: Int,
+        isRecurring: Boolean = task.isRecurring,
+        targetMinutes: Int? = task.targetMinutes
     ) {
         taskDao.update(
             task.copy(
                 title = title,
                 description = description,
                 category = category,
-                priority = priority
+                priority = priority,
+                isRecurring = isRecurring,
+                targetMinutes = targetMinutes?.takeIf { it > 0 }
             )
         )
+    }
+
+    /**
+     * Moves one task within the Incomplete list (drag-and-drop on the
+     * Today screen). Only incomplete tasks are reordered — the
+     * Completed section keeps its order — and only their sortOrder
+     * values change. A no-op when either id is not an incomplete task
+     * (e.g. the drop target was a section header).
+     */
+    suspend fun reorderTask(fromId: Long, toId: Long) {
+        if (fromId == toId) return
+        val incomplete = taskDao.getTasksOnce()
+            .filter { !it.isCompleted }
+            .sortedBy { it.sortOrder }
+        val fromIndex = incomplete.indexOfFirst { it.id == fromId }
+        val toIndex = incomplete.indexOfFirst { it.id == toId }
+        if (fromIndex < 0 || toIndex < 0) return
+        val reordered = incomplete.toMutableList().apply {
+            add(toIndex, removeAt(fromIndex))
+        }
+        reordered.forEachIndexed { index, task ->
+            if (task.sortOrder != index) {
+                taskDao.update(task.copy(sortOrder = index))
+            }
+        }
     }
 
     suspend fun deleteTask(task: Task) {
@@ -199,7 +250,13 @@ class TaskRepository(
                 Task(title = title, isRecurring = true, sortOrder = index)
             )
         }
-        settings.setLastActiveDay(todayKey())
+        settings.setLastActiveDay(
+            appDayKey(
+                System.currentTimeMillis(),
+                settings.resetHour(),
+                settings.resetMinute()
+            )
+        )
     }
 
     /**

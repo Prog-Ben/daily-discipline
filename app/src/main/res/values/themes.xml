@@ -9,5 +9,21 @@
     <style name="Theme.DailyDiscipline" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:statusBarColor">@color/window_background</item>
+        <!-- Cold-start splash (API 31+ only; these attributes are ignored
+             on older Android, so minSdk 23 is unaffected). The background
+             reuses @color/window_background, which is night-qualified
+             (warm paper in light mode, near-black in dark mode), so the
+             splash matches the theme instead of flashing white. The icon
+             is the full launcher icon (teal tile + white checkmark), so
+             it reads clearly in both light and dark mode. (The launcher
+             foreground alone — white checkmark on a transparent
+             background — was barely visible on the warm-paper light
+             background, so it is not used here.) No branding image and
+             no SplashScreen API dependency: the window attributes alone
+             give a clean cold-start splash, and the 1000 ms value only
+             caps the animated-icon duration. -->
+        <item name="android:windowSplashScreenBackground">@color/window_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenAnimationDuration">1000</item>
     </style>
 </resources>

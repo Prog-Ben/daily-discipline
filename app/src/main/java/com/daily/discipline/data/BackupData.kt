@@ -96,7 +96,9 @@ data class BackupTask(
     val isCompleted: Boolean,
     val completedAt: Long?,
     val createdAt: Long,
-    val sortOrder: Int
+    val sortOrder: Int,
+    /** Optional daily time target in minutes; null in v1 backups (pre-Phase 4). */
+    val targetMinutes: Int? = null
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -109,6 +111,7 @@ data class BackupTask(
         putNullableLong("completedAt", completedAt)
         put("createdAt", createdAt)
         put("sortOrder", sortOrder)
+        if (targetMinutes != null) put("targetMinutes", targetMinutes)
     }
 
     /** A Room [Task] ready to insert. The id is always 0 so Room generates a fresh one. */
@@ -122,7 +125,8 @@ data class BackupTask(
         isCompleted = isCompleted,
         completedAt = completedAt,
         createdAt = createdAt,
-        sortOrder = sortOrder
+        sortOrder = sortOrder,
+        targetMinutes = targetMinutes
     )
 
     companion object {
@@ -136,7 +140,8 @@ data class BackupTask(
             isCompleted = obj.reqBoolean("isCompleted"),
             completedAt = obj.optNullableLong("completedAt"),
             createdAt = obj.reqLong("createdAt"),
-            sortOrder = obj.reqInt("sortOrder")
+            sortOrder = obj.reqInt("sortOrder"),
+            targetMinutes = obj.optNullableInt("targetMinutes")
         )
     }
 }
@@ -414,6 +419,9 @@ fun validateBackupDocument(doc: BackupDocument): List<String> {
         val where = "task #${index + 1} (\"${task.title}\")"
         if (task.title.isBlank()) problems += "Task #${index + 1} has no title."
         if (task.priority !in 0..3) problems += "$where has an invalid priority (${task.priority})."
+        if (task.targetMinutes != null && task.targetMinutes <= 0) {
+            problems += "$where has an invalid time target (${task.targetMinutes} minutes)."
+        }
         if (task.createdAt < 0) problems += "$where was created before 1970."
         if (task.completedAt != null && (task.completedAt < 0 || task.completedAt > tomorrow)) {
             problems += "$where has an impossible completion time."
@@ -534,6 +542,19 @@ private fun JSONObject.optNullableLong(key: String): Long? {
         throw BackupFormatException("Field \"$key\" must be a number or empty.")
     }
     return value.toLongStrict(key)
+}
+
+private fun JSONObject.optNullableInt(key: String): Int? {
+    if (!has(key) || isNull(key)) return null
+    val value = get(key)
+    if (value !is Number) {
+        throw BackupFormatException("Field \"$key\" must be a number or empty.")
+    }
+    val long = value.toLongStrict(key)
+    if (long < Int.MIN_VALUE || long > Int.MAX_VALUE) {
+        throw BackupFormatException("Field \"$key\" is out of range.")
+    }
+    return long.toInt()
 }
 
 private fun JSONObject.reqInt(key: String): Int {

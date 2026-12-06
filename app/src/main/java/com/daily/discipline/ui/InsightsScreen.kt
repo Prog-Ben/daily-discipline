@@ -30,11 +30,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.daily.discipline.InsightRange
 import com.daily.discipline.InsightsViewModel
+import com.daily.discipline.R
 import com.daily.discipline.data.addDays
 import com.daily.discipline.data.bestStreak
 import com.daily.discipline.data.completionFromTasks
@@ -46,7 +48,6 @@ import com.daily.discipline.data.periodCompletion
 import com.daily.discipline.data.plannedVsActual
 import com.daily.discipline.data.studyAndWorkStats
 import com.daily.discipline.data.timeByCategory
-import com.daily.discipline.data.todayKey
 import com.daily.discipline.data.totalCompletedTasks
 import com.daily.discipline.data.totalTrackedTime
 import com.daily.discipline.data.weekDayKeys
@@ -56,8 +57,9 @@ import com.daily.discipline.data.weekDayKeys
  *
  * - Daily / weekly / monthly completion, current and best streaks,
  *   total completed tasks, total tracked time.
- * - Time by category, study & work totals, planned vs actual (targets
- *   do not exist yet, so every row honestly says "No target set").
+ * - Time by category, study & work totals, planned vs actual (a task
+ *   with a daily time target shows its target next to the tracked
+ *   time; tasks without one honestly say "No target set").
  * - A calendar heatmap of the last five weeks. Days with no records
  *   render as EMPTY cells — never as 0%. A 0% cell only appears for a
  *   day that has records but nothing completed.
@@ -83,7 +85,8 @@ fun InsightsScreen(
     // time this screen appears.
     LaunchedEffect(Unit) { viewModel.refresh() }
 
-    val today = todayKey()
+    // The app-day key, reset-aware (Phase 4), from the view model.
+    val today by viewModel.today.collectAsState()
     val completionPercent: Int?
     val totalTasks: Int
     val doneTasks: Int
@@ -110,7 +113,20 @@ fun InsightsScreen(
     val maxCategoryTotal = byCategory.values.maxOrNull() ?: 0L
     val studyWork = studyAndWorkStats(sessions)
     val taskNames = tasks.associate { it.id to it.title }
-    val planned = plannedVsActual(emptyMap(), sessions, taskNames)
+    // Daily time targets set on tasks (Phase 4): a task's target is
+    // per day, so for a multi-day range the target scales by the
+    // number of days in the range.
+    val daysInRange = when (range) {
+        InsightRange.DAY -> 1
+        InsightRange.WEEK -> 7
+        InsightRange.MONTH -> 30
+    }
+    val targetMap = tasks.mapNotNull { task ->
+        task.targetMinutes?.let {
+            task.id to (it * 60_000L * daysInRange)
+        }
+    }.toMap()
+    val planned = plannedVsActual(targetMap, sessions, taskNames)
     val heat = heatmapData(records)
     val heatWeeks = (4 downTo 0).map { back -> weekDayKeys(addDays(today, -7 * back)) }
     val habitTitles = (tasks.map { it.title } +
@@ -120,7 +136,7 @@ fun InsightsScreen(
     }.sortedByDescending { it.second }.take(6)
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Insights") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.insights_title)) }) },
         bottomBar = {
             AppBottomBar(current = currentDestination, onSelect = onDestinationSelected)
         }
@@ -145,11 +161,13 @@ fun InsightsScreen(
                             onClick = { viewModel.setRange(option) },
                             label = {
                                 Text(
-                                    when (option) {
-                                        InsightRange.DAY -> "Day"
-                                        InsightRange.WEEK -> "Week"
-                                        InsightRange.MONTH -> "Month"
-                                    }
+                                    stringResource(
+                                        when (option) {
+                                            InsightRange.DAY -> R.string.insights_day
+                                            InsightRange.WEEK -> R.string.insights_week
+                                            InsightRange.MONTH -> R.string.insights_month
+                                        }
+                                    )
                                 )
                             }
                         )
@@ -172,24 +190,30 @@ fun InsightsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = when (range) {
-                                InsightRange.DAY -> "Today's completion"
-                                InsightRange.WEEK -> "This week's completion"
-                                InsightRange.MONTH -> "This month's completion"
-                            },
+                            text = stringResource(
+                                when (range) {
+                                    InsightRange.DAY -> R.string.insights_completion_day
+                                    InsightRange.WEEK -> R.string.insights_completion_week
+                                    InsightRange.MONTH -> R.string.insights_completion_month
+                                }
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         if (completionPercent != null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "$doneTasks / $totalTasks tasks",
+                                    text = stringResource(
+                                        R.string.home_tasks_count, doneTasks, totalTasks
+                                    ),
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = "$completionPercent%",
+                                    text = stringResource(
+                                        R.string.today_percent, completionPercent
+                                    ),
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -206,7 +230,7 @@ fun InsightsScreen(
                             )
                         } else {
                             Text(
-                                text = "No data for this period yet.",
+                                text = stringResource(R.string.insights_no_data),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -221,13 +245,21 @@ fun InsightsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatBox(
-                        label = "Current streak",
-                        value = if (streakNow == 1) "1 day" else "$streakNow days",
+                        label = stringResource(R.string.insights_current_streak),
+                        value = if (streakNow == 1) {
+                            stringResource(R.string.home_streak_one)
+                        } else {
+                            stringResource(R.string.home_streak_days, streakNow)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     StatBox(
-                        label = "Best streak",
-                        value = if (streakBest == 1) "1 day" else "$streakBest days",
+                        label = stringResource(R.string.insights_best_streak),
+                        value = if (streakBest == 1) {
+                            stringResource(R.string.home_streak_one)
+                        } else {
+                            stringResource(R.string.home_streak_days, streakBest)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -239,16 +271,20 @@ fun InsightsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatBox(
-                        label = "Total completed",
-                        value = "$totalDone tasks",
+                        label = stringResource(R.string.insights_total_completed),
+                        value = stringResource(
+                            R.string.insights_total_done_count, totalDone
+                        ),
                         modifier = Modifier.weight(1f)
                     )
                     StatBox(
-                        label = when (range) {
-                            InsightRange.DAY -> "Tracked today"
-                            InsightRange.WEEK -> "Tracked this week"
-                            InsightRange.MONTH -> "Tracked this month"
-                        },
+                        label = stringResource(
+                            when (range) {
+                                InsightRange.DAY -> R.string.insights_tracked_day
+                                InsightRange.WEEK -> R.string.insights_tracked_week
+                                InsightRange.MONTH -> R.string.insights_tracked_month
+                            }
+                        ),
                         value = formatDurationMillis(trackedMillis),
                         modifier = Modifier.weight(1f)
                     )
@@ -256,12 +292,12 @@ fun InsightsScreen(
             }
 
             item {
-                SectionTitle("Time by category")
+                SectionTitle(stringResource(R.string.insights_time_by_category))
             }
             if (byCategory.isEmpty()) {
                 item {
                     Text(
-                        text = "No time tracked in this period yet.",
+                        text = stringResource(R.string.insights_no_tracked),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -299,25 +335,28 @@ fun InsightsScreen(
             }
 
             item {
-                SectionTitle("Study & work")
+                SectionTitle(stringResource(R.string.insights_study_work))
             }
             item {
                 Text(
-                    text = "Study ${formatDurationMillis(studyWork.studyMillis)} · " +
-                        "Work ${formatDurationMillis(studyWork.workMillis)} · " +
-                        "Combined ${formatDurationMillis(studyWork.combinedMillis)}",
+                    text = stringResource(
+                        R.string.insights_study_work_line,
+                        formatDurationMillis(studyWork.studyMillis),
+                        formatDurationMillis(studyWork.workMillis),
+                        formatDurationMillis(studyWork.combinedMillis)
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             item {
-                SectionTitle("Planned vs actual")
+                SectionTitle(stringResource(R.string.insights_planned_vs_actual))
             }
             if (planned.isEmpty()) {
                 item {
                     Text(
-                        text = "No tracked time in this period yet.",
+                        text = stringResource(R.string.insights_no_tracked),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -341,7 +380,18 @@ fun InsightsScreen(
                         )
                     }
                     Text(
-                        text = "No target set",
+                        text = if (row.plannedMillis != null) {
+                            val diff = row.differenceMillis ?: 0L
+                            val sign = if (diff >= 0) "+" else "-"
+                            stringResource(
+                                R.string.insights_target_line,
+                                formatDurationMillis(row.plannedMillis),
+                                sign,
+                                formatDurationMillis(kotlin.math.abs(diff))
+                            )
+                        } else {
+                            stringResource(R.string.insights_no_target)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -349,12 +399,12 @@ fun InsightsScreen(
             }
 
             item {
-                SectionTitle("Habit consistency")
+                SectionTitle(stringResource(R.string.insights_habit_consistency))
             }
             if (consistency.isEmpty()) {
                 item {
                     Text(
-                        text = "No history yet. Consistency appears after a few days of checkmarks.",
+                        text = stringResource(R.string.insights_no_history),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -372,7 +422,7 @@ fun InsightsScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "${percent.toInt()}%",
+                            text = stringResource(R.string.today_percent, percent.toInt()),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -390,7 +440,7 @@ fun InsightsScreen(
             }
 
             item {
-                SectionTitle("Last 5 weeks")
+                SectionTitle(stringResource(R.string.insights_last_5_weeks))
             }
             item {
                 Card(
@@ -448,13 +498,13 @@ fun InsightsScreen(
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                             )
                             Text(
-                                text = "No data",
+                                text = stringResource(R.string.insights_no_data_label),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.weight(1f))
                             Text(
-                                text = "Less",
+                                text = stringResource(R.string.insights_less),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -473,7 +523,7 @@ fun InsightsScreen(
                                     .background(MaterialTheme.colorScheme.primary)
                             )
                             Text(
-                                text = "More",
+                                text = stringResource(R.string.insights_more),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -485,7 +535,7 @@ fun InsightsScreen(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Small steps. Every day.",
+                    text = stringResource(R.string.today_motto),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),

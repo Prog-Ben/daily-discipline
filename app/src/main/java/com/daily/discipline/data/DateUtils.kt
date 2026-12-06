@@ -29,6 +29,54 @@ fun millisUntilMidnight(): Long {
     return maxOf(1000L, next.timeInMillis - System.currentTimeMillis())
 }
 
+/**
+ * The "app day" key for a moment, given the daily reset time.
+ *
+ * The app day that contains [nowMillis] starts at [resetHour]:[resetMinute]
+ * on its key date and ends at the same time the next day. A moment before
+ * the reset time belongs to the previous date's app day (e.g. 02:00 with a
+ * 04:00 reset is still the previous day's app day). With the default reset
+ * of 00:00 this is exactly the calendar day, so existing history is
+ * unaffected.
+ */
+fun appDayKey(
+    nowMillis: Long = System.currentTimeMillis(),
+    resetHour: Int = 0,
+    resetMinute: Int = 0
+): String {
+    val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val beforeReset = cal.get(Calendar.HOUR_OF_DAY) < resetHour ||
+        (cal.get(Calendar.HOUR_OF_DAY) == resetHour &&
+            cal.get(Calendar.MINUTE) < resetMinute)
+    if (beforeReset) cal.add(Calendar.DAY_OF_YEAR, -1)
+    return SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(cal.time)
+}
+
+/** Milliseconds from now until the next daily reset moment. */
+fun millisUntilReset(resetHour: Int, resetMinute: Int): Long {
+    val next = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, resetHour)
+        set(Calendar.MINUTE, resetMinute)
+        set(Calendar.SECOND, 1)
+        set(Calendar.MILLISECOND, 0)
+        if (timeInMillis <= System.currentTimeMillis()) {
+            add(Calendar.DAY_OF_YEAR, 1)
+        }
+    }
+    return maxOf(1000L, next.timeInMillis - System.currentTimeMillis())
+}
+
+/** "12:00 AM" for a reset hour/minute, in the device locale. */
+fun formatResetTime(hour: Int, minute: Int): String {
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    return SimpleDateFormat("h:mm a", Locale.getDefault()).format(cal.time)
+}
+
 /** Epoch millis for a local day key ("yyyy-MM-dd") at the given hour/minute (device timezone). */
 fun millisForDayAndTime(dayKey: String, hour: Int, minute: Int): Long {
     val format = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply { isLenient = false }

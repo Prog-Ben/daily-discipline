@@ -51,9 +51,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.daily.discipline.R
 import com.daily.discipline.TimeViewModel
 import com.daily.discipline.data.TimeCategories
 import com.daily.discipline.data.TimeSession
@@ -61,7 +63,6 @@ import com.daily.discipline.data.formatDurationMillis
 import com.daily.discipline.data.formatFullDate
 import com.daily.discipline.data.formatTime
 import com.daily.discipline.data.timeByCategory
-import com.daily.discipline.data.todayKey
 import com.daily.discipline.data.totalTrackedTimeForDay
 import kotlinx.coroutines.delay
 
@@ -97,6 +98,7 @@ fun TimeScreen(
     val sessions by viewModel.todaySessions.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
     val timerError by viewModel.timerError.collectAsState()
+    val categories by viewModel.categories.collectAsState()
 
     var showManualDialog by remember { mutableStateOf(false) }
     var editingSession by remember { mutableStateOf<TimeSession?>(null) }
@@ -115,20 +117,25 @@ fun TimeScreen(
         }
     }
 
-    val today = todayKey()
+    // The app-day key, reset-aware (Phase 4): a 04:00 reset means the
+    // hours after midnight still belong to the previous app day.
+    val today by viewModel.today.collectAsState()
     val totalToday = totalTrackedTimeForDay(today, sessions)
     val untrackedToday = maxOf(0L, 24L * 3_600_000L - totalToday)
     val byCategory = timeByCategory(sessions)
     val maxCategoryTotal = byCategory.values.maxOrNull() ?: 0L
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Time") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.time_title)) }) },
         bottomBar = {
             AppBottomBar(current = currentDestination, onSelect = onDestinationSelected)
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { showManualDialog = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Add time manually")
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.time_add_session)
+                )
             }
         }
     ) { innerPadding ->
@@ -163,7 +170,7 @@ fun TimeScreen(
 
             item {
                 Text(
-                    text = "Today",
+                    text = stringResource(R.string.time_today),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 12.dp)
@@ -171,8 +178,11 @@ fun TimeScreen(
             }
             item {
                 Text(
-                    text = "Tracked ${formatDurationMillis(totalToday)} · " +
-                        "untracked ${formatDurationMillis(untrackedToday)} of 24h",
+                    text = stringResource(
+                        R.string.time_tracked_line,
+                        formatDurationMillis(totalToday),
+                        formatDurationMillis(untrackedToday)
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -181,7 +191,7 @@ fun TimeScreen(
             if (byCategory.isNotEmpty()) {
                 item {
                     Text(
-                        text = "By category",
+                        text = stringResource(R.string.time_by_category),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 8.dp)
@@ -219,7 +229,7 @@ fun TimeScreen(
 
             item {
                 Text(
-                    text = "Today's sessions (${sessions.size})",
+                    text = stringResource(R.string.time_today_sessions, sessions.size),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 12.dp)
@@ -228,7 +238,7 @@ fun TimeScreen(
             if (sessions.isEmpty()) {
                 item {
                     Text(
-                        text = "No time tracked today yet. Start the stopwatch or add a session manually.",
+                        text = stringResource(R.string.time_no_sessions),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
@@ -249,7 +259,7 @@ fun TimeScreen(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Small steps. Every day.",
+                    text = stringResource(R.string.today_motto),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
@@ -279,9 +289,15 @@ fun TimeScreen(
     deletingSession?.let { session ->
         AlertDialog(
             onDismissRequest = { deletingSession = null },
-            title = { Text("Delete session?") },
+            title = { Text(stringResource(R.string.time_delete_session_title)) },
             text = {
-                Text("\"${session.activityName}\" (${formatDurationMillis(session.durationMillis ?: 0L)}) will be removed from today.")
+                Text(
+                    stringResource(
+                        R.string.time_delete_session_text,
+                        session.activityName,
+                        formatDurationMillis(session.durationMillis ?: 0L)
+                    )
+                )
             },
             confirmButton = {
                 TextButton(
@@ -289,10 +305,12 @@ fun TimeScreen(
                         viewModel.deleteSession(session)
                         deletingSession = null
                     }
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingSession = null }) { Text("Cancel") }
+                TextButton(onClick = { deletingSession = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
             }
         )
     }
@@ -300,18 +318,20 @@ fun TimeScreen(
     if (showDiscardConfirm) {
         AlertDialog(
             onDismissRequest = { showDiscardConfirm = false },
-            title = { Text("Discard timer?") },
-            text = { Text("The running timer will be thrown away without saving a session.") },
+            title = { Text(stringResource(R.string.time_discard_title)) },
+            text = { Text(stringResource(R.string.time_discard_text)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.discardTimer()
                         showDiscardConfirm = false
                     }
-                ) { Text("Discard") }
+                ) { Text(stringResource(R.string.common_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDiscardConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showDiscardConfirm = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
             }
         )
     }
@@ -361,14 +381,14 @@ private fun StopwatchCard(
             val active = timer
             if (active == null) {
                 Text(
-                    text = "Stopwatch",
+                    text = stringResource(R.string.time_stopwatch),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 OutlinedTextField(
                     value = activity,
                     onValueChange = { activity = it },
-                    label = { Text("Activity") },
+                    label = { Text(stringResource(R.string.time_activity_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -376,7 +396,7 @@ private fun StopwatchCard(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    for (option in TimeCategories.DEFAULTS) {
+                    for (option in categories) {
                         FilterChip(
                             selected = category == option,
                             onClick = {
@@ -394,7 +414,7 @@ private fun StopwatchCard(
                         Text(
                             text = linkedTaskId?.let { id ->
                                 tasks.find { it.id == id }?.title
-                            } ?: "Link to task (optional)",
+                            } ?: stringResource(R.string.time_link_task_optional),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -403,7 +423,7 @@ private fun StopwatchCard(
                         onDismissRequest = { taskMenuOpen = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("No task") },
+                            text = { Text(stringResource(R.string.time_no_task)) },
                             onClick = {
                                 linkedTaskId = null
                                 taskMenuOpen = false
@@ -419,7 +439,7 @@ private fun StopwatchCard(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Add a new task…") },
+                            text = { Text(stringResource(R.string.time_add_task)) },
                             onClick = {
                                 taskMenuOpen = false
                                 showAddTaskDialog = true
@@ -440,7 +460,10 @@ private fun StopwatchCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    Text("Start", modifier = Modifier.padding(start = 4.dp))
+                    Text(
+                        stringResource(R.string.time_start),
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
                 }
                 timerError?.let { error ->
                     Text(
@@ -467,9 +490,11 @@ private fun StopwatchCard(
                 )
                 val meta = buildList {
                     add(TimeCategories.displayName(active.category))
-                    if (active.isPaused) add("Paused")
+                    if (active.isPaused) add(stringResource(R.string.time_paused))
                     active.taskId?.let { id ->
-                        tasks.find { it.id == id }?.let { add("Task: ${it.title}") }
+                        tasks.find { it.id == id }?.let {
+                            add(stringResource(R.string.time_task_link, it.title))
+                        }
                     }
                 }.joinToString(" · ")
                 Text(
@@ -480,7 +505,9 @@ private fun StopwatchCard(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Started ${formatTime(active.sessionStartedAtMillis)}",
+                    text = stringResource(
+                        R.string.time_started, formatTime(active.sessionStartedAtMillis)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
@@ -496,7 +523,10 @@ private fun StopwatchCard(
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                            Text("Resume", modifier = Modifier.padding(start = 4.dp))
+                            Text(
+                                stringResource(R.string.time_resume),
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
                         }
                     } else {
                         OutlinedButton(
@@ -504,7 +534,10 @@ private fun StopwatchCard(
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Filled.Pause, contentDescription = null)
-                            Text("Pause", modifier = Modifier.padding(start = 4.dp))
+                            Text(
+                                stringResource(R.string.time_pause),
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
                         }
                     }
                     Button(
@@ -512,9 +545,14 @@ private fun StopwatchCard(
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Filled.Stop, contentDescription = null)
-                        Text("Stop", modifier = Modifier.padding(start = 4.dp))
+                        Text(
+                            stringResource(R.string.time_stop),
+                            modifier = Modifier.padding(start = 4.dp)
+                        )
                     }
-                    TextButton(onClick = onDiscardClick) { Text("Discard") }
+                    TextButton(onClick = onDiscardClick) {
+                        Text(stringResource(R.string.common_discard))
+                    }
                 }
             }
         }
@@ -525,10 +563,13 @@ private fun StopwatchCard(
     if (showAddTaskDialog) {
         AddTaskDialog(
             onDismiss = { showAddTaskDialog = false },
-            onSave = { title, description, taskCategory, priority ->
-                viewModel.addTaskAndLink(title, description, taskCategory, priority) { newId ->
-                    linkedTaskId = newId
-                }
+            onSave = { title, description, taskCategory, priority, isRecurring, targetMinutes ->
+                viewModel.addTaskAndLink(
+                    title, description, taskCategory, priority,
+                    onCreated = { newId -> linkedTaskId = newId },
+                    isRecurring = isRecurring,
+                    targetMinutes = targetMinutes
+                )
                 showAddTaskDialog = false
             }
         )
@@ -571,7 +612,7 @@ private fun SessionRow(
                         if (end != null) {
                             add("${formatTime(session.startMillis)}–${formatTime(end)}")
                         } else {
-                            add("Running")
+                            add(stringResource(R.string.time_running))
                         }
                     }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
@@ -592,10 +633,16 @@ private fun SessionRow(
                 color = MaterialTheme.colorScheme.primary
             )
             IconButton(onClick = { onEdit(session) }) {
-                Icon(Icons.Filled.Edit, contentDescription = "Edit session")
+                Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = stringResource(R.string.time_edit_session)
+                )
             }
             IconButton(onClick = { onDelete(session) }) {
-                Icon(Icons.Filled.Delete, contentDescription = "Delete session")
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.time_delete_session_desc)
+                )
             }
         }
     }

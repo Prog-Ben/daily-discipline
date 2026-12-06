@@ -9,7 +9,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /**
  * Owns all reminder scheduling, on top of WorkManager.
@@ -47,6 +49,37 @@ class ReminderScheduler(
     private val appContext = context.applicationContext
     private val workManager: WorkManager get() = WorkManager.getInstance(appContext)
     private val dao: ReminderDao get() = database.reminderDao()
+
+    /**
+     * Ids of tasks that currently have a one-time reminder set. The
+     * Today screen reads this to show "Cancel reminder" in a task's
+     * menu only when there is actually something to cancel.
+     */
+    val taskReminderIds: Flow<Set<Long>> = dao.getAll().map { rows ->
+        rows.filter { it.kind == ReminderKind.TASK && it.taskId != null }
+            .map { it.taskId!! }
+            .toSet()
+    }
+
+    /**
+     * Currently set times for the three recurring reminders, by kind.
+     * The Settings screen reads this to show each time or "Not set".
+     * Absent means the user never set that reminder.
+     */
+    val recurringReminderTimes: Flow<Map<ReminderKind, Pair<Int, Int>>> =
+        dao.getAll().map { rows ->
+            rows.filter { it.kind != ReminderKind.TASK }
+                .mapNotNull { row ->
+                    val hour = row.hour
+                    val minute = row.minute
+                    if (hour != null && minute != null) {
+                        row.kind to (hour to minute)
+                    } else {
+                        null
+                    }
+                }
+                .toMap()
+        }
 
     /** Schedules a one-time reminder for one task. False when it was not scheduled. */
     suspend fun scheduleTaskReminder(

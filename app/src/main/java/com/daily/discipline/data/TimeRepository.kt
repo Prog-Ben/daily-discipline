@@ -1,9 +1,5 @@
 package com.daily.discipline.data
 
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
 /**
  * Resolved manual-entry values, as returned by [TimeRepository.resolveManualEntry].
  */
@@ -48,12 +44,17 @@ fun intervalsOverlap(startA: Long, endA: Long, startB: Long, endB: Long): Boolea
  * val timeDatabase = Room.databaseBuilder(
  *     applicationContext, TimeDatabase::class.java, "daily-discipline-time.db"
  * ).build()
- * val timeRepository = TimeRepository(timeDatabase)
+ * val timeRepository = TimeRepository(timeDatabase, settings)
  * ```
+ * The [SettingsStore] is only read for the daily reset time, so session
+ * day keys follow the same app-day boundary as the task rollover.
  * No changes to AppDatabase, TaskRepository, or the Phase 1 build are
  * needed. Everything stays on the device; no accounts, no network.
  */
-class TimeRepository(private val db: TimeDatabase) {
+class TimeRepository(
+    private val db: TimeDatabase,
+    private val settings: SettingsStore
+) {
 
     private val sessionDao = db.timeSessionDao()
     private val timerDao = db.activeTimerDao()
@@ -215,7 +216,7 @@ class TimeRepository(private val db: TimeDatabase) {
      * invalid. Same rules as [validateManualEntry]; single source of
      * truth, so the dialog can never drift from the save path.
      */
-    fun resolveManualEntry(
+    suspend fun resolveManualEntry(
         activityName: String,
         dayKey: String,
         startMillis: Long,
@@ -236,7 +237,7 @@ class TimeRepository(private val db: TimeDatabase) {
      * plus a null error when valid, or null plus a human-readable reason
      * when invalid. Callers trim the activity name before saving.
      */
-    private fun validateManualEntry(
+    private suspend fun validateManualEntry(
         activityName: String,
         dayKey: String,
         startMillis: Long,
@@ -406,7 +407,12 @@ class TimeRepository(private val db: TimeDatabase) {
     // Helpers
     // ------------------------------------------------------------------
 
-    /** Local-day key ("yyyy-MM-dd") for an epoch-millis timestamp. */
-    private fun dayKeyOf(millis: Long): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(millis))
+    /**
+     * App-day key ("yyyy-MM-dd") for an epoch-millis timestamp, using
+     * the configured reset time — the same boundary the task rollover
+     * uses, so a session started at 01:00 with a 04:00 reset belongs
+     * to the previous app day, exactly like its tasks do.
+     */
+    private suspend fun dayKeyOf(millis: Long): String =
+        appDayKey(millis, settings.resetHour(), settings.resetMinute())
 }

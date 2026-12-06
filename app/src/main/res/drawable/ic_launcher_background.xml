@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon background: solid teal, the app's light-theme accent
+     (TealPrimary #0D9488 in ui/theme/Color.kt). The light teal was chosen
+     over the dark-theme #2DD4BF so the icon reads as the same teal users
+     see in the app's light theme and stays distinct on both light and
+     dark home screens / docks. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0D9488"
+        android:pathData="M0,0h108v108H0z" />
+</vector>

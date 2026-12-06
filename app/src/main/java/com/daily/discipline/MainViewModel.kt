@@ -9,7 +9,7 @@ import com.daily.discipline.data.Task
 import com.daily.discipline.data.TaskRepository
 import com.daily.discipline.data.ThemeMode
 import com.daily.discipline.data.formatTime
-import com.daily.discipline.data.millisUntilMidnight
+import com.daily.discipline.data.millisUntilReset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,6 +41,17 @@ class MainViewModel(
     val showCompletedTasks: StateFlow<Boolean> = settings.showCompletedTasks
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    /** Reset time, for the "resets every day at …" line on Today. */
+    val resetHour: StateFlow<Int> = settings.resetHour
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val resetMinute: StateFlow<Int> = settings.resetMinute
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    /** Ids of tasks that currently have a one-time reminder set. */
+    val reminderTaskIds: StateFlow<Set<Long>> = scheduler.taskReminderIds
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
     /**
      * One-shot notice after setting a task reminder, shown by the
      * Today screen as a dismissible banner. Null when there is nothing
@@ -59,9 +70,16 @@ class MainViewModel(
             repository.initialize()
             repository.ensureToday()
         }
+        // Wakes at the configured reset time, not midnight: the
+        // rollover moment follows the user's reset-time setting.
         viewModelScope.launch {
             while (true) {
-                delay(millisUntilMidnight())
+                delay(
+                    millisUntilReset(
+                        settings.resetHour(),
+                        settings.resetMinute()
+                    )
+                )
                 repository.ensureToday()
             }
         }
@@ -76,8 +94,17 @@ class MainViewModel(
         viewModelScope.launch { repository.toggleTask(task) }
     }
 
-    fun addTask(title: String, description: String?, category: String?, priority: Int) {
-        viewModelScope.launch { repository.addTask(title, description, category, priority) }
+    fun addTask(
+        title: String,
+        description: String?,
+        category: String?,
+        priority: Int,
+        isRecurring: Boolean = true,
+        targetMinutes: Int? = null
+    ) {
+        viewModelScope.launch {
+            repository.addTask(title, description, category, priority, isRecurring, targetMinutes)
+        }
     }
 
     fun updateTask(
@@ -85,9 +112,22 @@ class MainViewModel(
         title: String,
         description: String?,
         category: String?,
-        priority: Int
+        priority: Int,
+        isRecurring: Boolean = task.isRecurring,
+        targetMinutes: Int? = task.targetMinutes
     ) {
-        viewModelScope.launch { repository.updateTask(task, title, description, category, priority) }
+        viewModelScope.launch {
+            repository.updateTask(
+                task, title, description, category, priority, isRecurring, targetMinutes
+            )
+        }
+    }
+
+    /** Drag-and-drop reorder on Today. No-ops for non-task drop targets. */
+    fun moveTask(fromKey: Any?, toKey: Any?) {
+        val fromId = fromKey as? Long ?: return
+        val toId = toKey as? Long ?: return
+        viewModelScope.launch { repository.reorderTask(fromId, toId) }
     }
 
     fun deleteTask(task: Task) {
@@ -111,6 +151,14 @@ class MainViewModel(
             } else {
                 "Reminders are off — turn them on in Settings to set a reminder."
             }
+        }
+    }
+
+    /** Cancels one task's reminder, if it has one. */
+    fun cancelTaskReminder(task: Task) {
+        viewModelScope.launch {
+            scheduler.cancelTaskReminder(task.id)
+            _reminderNotice.value = "Reminder for \"${task.title}\" cancelled."
         }
     }
 

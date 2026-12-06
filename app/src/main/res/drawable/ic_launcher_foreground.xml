@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground: a single white checkmark — the app's
+     "done today" mark — drawn as a stroked path with round caps/joins.
+     The mark spans x 32–77, y 38–70 (stroke width 10, so its outer edge
+     reaches x 27–82, y 33–75), centred on (54.5, 54). That sits well
+     inside the adaptive-icon safe zone (the central 66dp of the 108dp
+     canvas, i.e. 21–87), so launchers can mask/crop the edges for
+     circle, squircle or rounded-square shapes without clipping the mark.
+     No monochrome layer is provided: themed (monochrome) icons on
+     Android 13+ will therefore fall back to the normal icon instead of
+     a tinted version. That is a deliberate omission for v1, not an
+     oversight — a monochrome layer can be added later if wanted. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M32,55 L47,70 L77,38" />
+</vector>

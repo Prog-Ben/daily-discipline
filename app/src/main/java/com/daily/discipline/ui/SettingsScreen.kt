@@ -13,14 +13,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -31,30 +36,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.daily.discipline.DataManagementViewModel
 import com.daily.discipline.OnboardingViewModel
+import com.daily.discipline.R
 import com.daily.discipline.SettingsViewModel
+import com.daily.discipline.data.ReminderKind
 import com.daily.discipline.data.ThemeMode
 import com.daily.discipline.data.TimeCategories
+import com.daily.discipline.data.formatResetTime
 
 /**
  * The Settings screen (brief section 13).
  *
  * Every control here does something real. The theme choice, the
  * notification master switch (which cancels or restores the live
- * reminder schedules), the completed-tasks switch, the demo rows and
- * "Replay introduction" all work; Data Management opens the real
- * export/import screen.
+ * reminder schedules), the recurring reminder times, the daily reset
+ * time, the editable time categories, the completed-tasks switch, the
+ * demo rows and "Replay introduction" all work; Data Management opens
+ * the real export/import screen.
  *
- * Things that do not exist yet — editable categories and a changeable
- * reset time — are shown as honest information text, never as switches
- * or buttons that would do nothing.
+ * Renaming a category never rewrites existing sessions — they keep the
+ * name they were saved with. The reset time takes effect from the next
+ * reset and never wipes today's progress.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,11 +92,21 @@ fun SettingsScreen(
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
     val showCompletedTasks by viewModel.showCompletedTasks.collectAsState()
     val hasDemoTasks by viewModel.hasDemoTasks.collectAsState()
+    val resetHour by viewModel.resetHour.collectAsState()
+    val resetMinute by viewModel.resetMinute.collectAsState()
+    val timeCategories by viewModel.timeCategories.collectAsState()
+    val reminderTimes by viewModel.reminderTimes.collectAsState()
     var showRemoveDemoConfirm by rememberSaveable { mutableStateOf(false) }
     var demoRemovedMessage by rememberSaveable { mutableStateOf(false) }
+    // Which time picker is open: "daily", "morning", "evening", "reset", or null.
+    var timePickerTarget by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingCategory by remember { mutableStateOf<String?>(null) }
+    var categoryName by remember { mutableStateOf("") }
+    var newCategoryName by remember { mutableStateOf("") }
+    var deletingCategory by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Settings") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_title)) }) },
         bottomBar = {
             AppBottomBar(current = currentDestination, onSelect = onDestinationSelected)
         }
@@ -102,7 +123,7 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item { SectionTitle("Appearance") }
+            item { SectionTitle(stringResource(R.string.settings_appearance)) }
             item {
                 SettingsCard {
                     // "System" follows the phone's own theme, so picking it
@@ -111,84 +132,164 @@ fun SettingsScreen(
                     // so plainly, with the phone's current theme.
                     val phoneDark = isSystemInDarkTheme()
                     ThemeOption(
-                        label = "System — follows your phone",
-                        detail = "Your phone is in " +
-                            (if (phoneDark) "dark" else "light") +
-                            " mode, so the app is " +
-                            (if (phoneDark) "dark" else "light") + ".",
+                        label = stringResource(R.string.theme_system),
+                        detail = stringResource(
+                            R.string.theme_system_detail,
+                            if (phoneDark) "dark" else "light",
+                            if (phoneDark) "dark" else "light"
+                        ),
                         selected = themeMode == ThemeMode.SYSTEM,
                         onClick = { viewModel.setThemeMode(ThemeMode.SYSTEM) }
                     )
                     ThemeOption(
-                        label = "Light",
+                        label = stringResource(R.string.theme_light),
                         selected = themeMode == ThemeMode.LIGHT,
                         onClick = { viewModel.setThemeMode(ThemeMode.LIGHT) }
                     )
                     ThemeOption(
-                        label = "Dark",
+                        label = stringResource(R.string.theme_dark),
                         selected = themeMode == ThemeMode.DARK,
                         onClick = { viewModel.setThemeMode(ThemeMode.DARK) }
                     )
                 }
             }
 
-            item { SectionTitle("Notifications") }
+            item { SectionTitle(stringResource(R.string.settings_notifications)) }
             item {
                 SettingsCard {
                     SwitchRow(
-                        title = "Reminders and notifications",
-                        detail = "Master switch for reminders. Turning it off " +
-                            "cancels all scheduled reminders; turning it back " +
-                            "on restores them.",
+                        title = stringResource(R.string.notif_master_title),
+                        detail = stringResource(R.string.notif_master_detail),
                         checked = notificationsEnabled,
                         onCheckedChange = { viewModel.setNotificationsEnabled(it) }
                     )
-                }
-            }
-
-            item { SectionTitle("Daily reset") }
-            item {
-                SettingsCard {
-                    InfoRow(
-                        title = "Daily reset time",
-                        detail = "12:00 AM — your checklist resets at midnight every day, " +
-                            "and yesterday is kept in History. Changing the reset time " +
-                            "is coming in a later update."
+                    // Recurring reminder times. Each row shows the time
+                    // it is set for, or "Not set". Disabled while the
+                    // master switch is off — the switch cancels them.
+                    ReminderTimeRow(
+                        title = stringResource(R.string.reminder_daily_title),
+                        detail = stringResource(R.string.reminder_daily_detail),
+                        time = reminderTimes[ReminderKind.DAILY],
+                        enabled = notificationsEnabled,
+                        onClick = { timePickerTarget = "daily" },
+                        onClear = { viewModel.clearDailyReminder() }
+                    )
+                    ReminderTimeRow(
+                        title = stringResource(R.string.reminder_morning_title),
+                        detail = stringResource(R.string.reminder_morning_detail),
+                        time = reminderTimes[ReminderKind.MORNING_SUMMARY],
+                        enabled = notificationsEnabled,
+                        onClick = { timePickerTarget = "morning" },
+                        onClear = { viewModel.clearMorningSummary() }
+                    )
+                    ReminderTimeRow(
+                        title = stringResource(R.string.reminder_evening_title),
+                        detail = stringResource(R.string.reminder_evening_detail),
+                        time = reminderTimes[ReminderKind.EVENING_REVIEW],
+                        enabled = notificationsEnabled,
+                        onClick = { timePickerTarget = "evening" },
+                        onClear = { viewModel.clearEveningReview() }
                     )
                 }
             }
 
-            item { SectionTitle("Task preferences") }
+            item { SectionTitle(stringResource(R.string.settings_daily_reset)) }
+            item {
+                SettingsCard {
+                    ActionRow(
+                        title = stringResource(R.string.reset_time_title),
+                        detail = stringResource(
+                            R.string.reset_time_detail,
+                            formatResetTime(resetHour, resetMinute)
+                        ),
+                        onClick = { timePickerTarget = "reset" }
+                    )
+                }
+            }
+
+            item { SectionTitle(stringResource(R.string.settings_task_preferences)) }
             item {
                 SettingsCard {
                     SwitchRow(
-                        title = "Show completed tasks",
-                        detail = "When off, the Completed section is hidden on the " +
-                            "Today screen. Your completed tasks are still counted.",
+                        title = stringResource(R.string.show_completed_title),
+                        detail = stringResource(R.string.show_completed_detail),
                         checked = showCompletedTasks,
                         onCheckedChange = { viewModel.setShowCompletedTasks(it) }
                     )
                 }
             }
 
-            item { SectionTitle("Categories") }
+            item { SectionTitle(stringResource(R.string.settings_categories)) }
             item {
                 SettingsCard {
-                    for (category in TimeCategories.DEFAULTS) {
-                        InfoRow(
-                            title = TimeCategories.displayName(category),
-                            detail = null
-                        )
+                    // Renaming a category never rewrites sessions that
+                    // were already saved with the old name.
+                    for (category in timeCategories) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = TimeCategories.displayName(category),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = {
+                                    editingCategory = category
+                                    categoryName = category
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Filled.Edit,
+                                    contentDescription = stringResource(
+                                        R.string.category_rename_desc, category
+                                    )
+                                )
+                            }
+                            if (timeCategories.size > 1) {
+                                IconButton(
+                                    onClick = { deletingCategory = category }
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = stringResource(
+                                            R.string.category_delete_desc, category
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
-                    InfoRow(
-                        title = null,
-                        detail = "Adding, renaming and removing categories is coming " +
-                            "in a later update."
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = newCategoryName,
+                            onValueChange = { newCategoryName = it },
+                            label = { Text(stringResource(R.string.category_new_label)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            enabled = newCategoryName.isNotBlank(),
+                            onClick = {
+                                viewModel.addCategory(newCategoryName)
+                                newCategoryName = ""
+                            }
+                        ) {
+                            Icon(
+                                Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.category_add)
+                            )
+                        }
+                    }
                 }
             }
 
-            item { SectionTitle("Data management") }
+            item { SectionTitle(stringResource(R.string.settings_data_management)) }
             item {
                 SettingsCard {
                     Row(
@@ -205,45 +306,42 @@ fun SettingsScreen(
                         )
                         Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(
-                                text = "Export & import your data",
+                                text = stringResource(R.string.data_mgmt_title),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Back up everything, or restore a backup.",
+                                text = stringResource(R.string.data_mgmt_detail),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Icon(
                             Icons.Filled.ChevronRight,
-                            contentDescription = "Open data management",
+                            contentDescription = stringResource(R.string.data_mgmt_open),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
 
-            item { SectionTitle("Demo mode") }
+            item { SectionTitle(stringResource(R.string.settings_demo_mode)) }
             item {
                 SettingsCard {
                     InfoRow(
                         title = null,
-                        detail = "Demo tasks are sample tasks, always marked " +
-                            "as Demo. They never count toward your statistics."
+                        detail = stringResource(R.string.demo_info)
                     )
                     if (hasDemoTasks) {
                         ActionRow(
-                            title = "Remove all demo data",
-                            detail = "Deletes the sample tasks. Your own tasks " +
-                                "are not affected.",
+                            title = stringResource(R.string.demo_remove_title),
+                            detail = stringResource(R.string.demo_remove_detail),
                             onClick = { showRemoveDemoConfirm = true }
                         )
                     } else {
                         ActionRow(
-                            title = "Add the sample tasks",
-                            detail = "Try the app with three sample tasks, marked " +
-                                "as Demo. You can remove them any time.",
+                            title = stringResource(R.string.demo_add_title),
+                            detail = stringResource(R.string.demo_add_detail),
                             onClick = {
                                 viewModel.insertDemoTasks()
                                 demoRemovedMessage = false
@@ -253,70 +351,60 @@ fun SettingsScreen(
                     if (!hasDemoTasks && demoRemovedMessage) {
                         InfoRow(
                             title = null,
-                            detail = "Demo tasks removed."
+                            detail = stringResource(R.string.demo_removed)
                         )
                     }
                 }
             }
 
-            item { SectionTitle("Welcome tour") }
+            item { SectionTitle(stringResource(R.string.settings_welcome_tour)) }
             item {
                 SettingsCard {
                     ActionRow(
-                        title = "Replay introduction",
-                        detail = "See the welcome tour again.",
+                        title = stringResource(R.string.tour_replay_title),
+                        detail = stringResource(R.string.tour_replay_detail),
                         onClick = { onboardingViewModel.replayOnboarding() }
                     )
                 }
             }
 
-            item { SectionTitle("Help & tutorials") }
+            item { SectionTitle(stringResource(R.string.settings_help)) }
             item {
                 SettingsCard {
                     InfoRow(
-                        title = "How things work",
-                        detail = "Add a task: tap + on the Today screen. Complete " +
-                            "a task: tap it once. Rename or delete a task: tap " +
-                            "the ⋮ button on a task, or hold it. Track time: use the stopwatch on the Time screen, " +
-                            "or add time by hand. Your progress: see the Insights " +
-                            "screen. Your past days: see the History screen. " +
-                            "Your data: back it up from Data management above."
+                        title = stringResource(R.string.help_title),
+                        detail = stringResource(R.string.help_detail)
                     )
                 }
             }
 
-            item { SectionTitle("About") }
+            item { SectionTitle(stringResource(R.string.settings_about)) }
             item {
                 SettingsCard {
-                    InfoRow(title = "Daily Discipline", detail = "Version 1.0")
-                    InfoRow(title = null, detail = "Small steps. Every day.")
+                    InfoRow(
+                        title = stringResource(R.string.about_app),
+                        detail = stringResource(R.string.about_version)
+                    )
+                    InfoRow(title = null, detail = stringResource(R.string.about_motto))
                 }
             }
 
-            item { SectionTitle("Privacy policy") }
+            item { SectionTitle(stringResource(R.string.settings_privacy)) }
             item {
                 SettingsCard {
                     InfoRow(
                         title = null,
-                        detail = "Your data stays on your device. Daily Discipline " +
-                            "has no account, no sign-in and no cloud storage. " +
-                            "Nothing you type is sent anywhere. A backup is a " +
-                            "file you choose to save, and it stays wherever you " +
-                            "put it. No advertising and no tracking."
+                        detail = stringResource(R.string.privacy_text)
                     )
                 }
             }
 
-            item { SectionTitle("Terms and conditions") }
+            item { SectionTitle(stringResource(R.string.settings_terms)) }
             item {
                 SettingsCard {
                     InfoRow(
                         title = null,
-                        detail = "Daily Discipline is provided as-is for personal " +
-                            "use. Your tasks, history and tracked time belong " +
-                            "to you. Keep a backup of anything important: " +
-                            "uninstalling the app deletes its data, and a lost " +
-                            "backup password cannot be recovered."
+                        detail = stringResource(R.string.terms_text)
                     )
                 }
             }
@@ -326,12 +414,9 @@ fun SettingsScreen(
     if (showRemoveDemoConfirm) {
         AlertDialog(
             onDismissRequest = { showRemoveDemoConfirm = false },
-            title = { Text("Remove all demo data?") },
+            title = { Text(stringResource(R.string.demo_remove_confirm_title)) },
             text = {
-                Text(
-                    "The sample tasks will be deleted. Your own tasks, " +
-                        "history and tracked time are not affected."
-                )
+                Text(stringResource(R.string.demo_remove_confirm_text))
             },
             confirmButton = {
                 TextButton(
@@ -340,12 +425,156 @@ fun SettingsScreen(
                         demoRemovedMessage = true
                         showRemoveDemoConfirm = false
                     }
-                ) { Text("Remove") }
+                ) { Text(stringResource(R.string.common_remove)) }
             },
             dismissButton = {
-                TextButton(onClick = { showRemoveDemoConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showRemoveDemoConfirm = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
             }
         )
+    }
+
+    // Time pickers for the three recurring reminders and the reset time.
+    // Initial time is the one already set, or a sensible default.
+    when (timePickerTarget) {
+        "daily" -> AppTimePickerDialog(
+            title = stringResource(R.string.reminder_daily_time_title),
+            initialHour = reminderTimes[ReminderKind.DAILY]?.first ?: 9,
+            initialMinute = reminderTimes[ReminderKind.DAILY]?.second ?: 0,
+            onDismiss = { timePickerTarget = null },
+            onConfirm = { hour, minute ->
+                viewModel.setDailyReminder(hour, minute)
+                timePickerTarget = null
+            }
+        )
+        "morning" -> AppTimePickerDialog(
+            title = stringResource(R.string.reminder_morning_time_title),
+            initialHour = reminderTimes[ReminderKind.MORNING_SUMMARY]?.first ?: 7,
+            initialMinute = reminderTimes[ReminderKind.MORNING_SUMMARY]?.second ?: 0,
+            onDismiss = { timePickerTarget = null },
+            onConfirm = { hour, minute ->
+                viewModel.setMorningSummary(hour, minute)
+                timePickerTarget = null
+            }
+        )
+        "evening" -> AppTimePickerDialog(
+            title = stringResource(R.string.reminder_evening_time_title),
+            initialHour = reminderTimes[ReminderKind.EVENING_REVIEW]?.first ?: 21,
+            initialMinute = reminderTimes[ReminderKind.EVENING_REVIEW]?.second ?: 0,
+            onDismiss = { timePickerTarget = null },
+            onConfirm = { hour, minute ->
+                viewModel.setEveningReview(hour, minute)
+                timePickerTarget = null
+            }
+        )
+        "reset" -> AppTimePickerDialog(
+            title = stringResource(R.string.reset_time_picker_title),
+            initialHour = resetHour,
+            initialMinute = resetMinute,
+            onDismiss = { timePickerTarget = null },
+            onConfirm = { hour, minute ->
+                viewModel.setResetTime(hour, minute)
+                timePickerTarget = null
+            }
+        )
+    }
+
+    editingCategory?.let { oldName ->
+        AlertDialog(
+            onDismissRequest = { editingCategory = null },
+            title = { Text(stringResource(R.string.category_rename_title)) },
+            text = {
+                OutlinedTextField(
+                    value = categoryName,
+                    onValueChange = { categoryName = it },
+                    label = { Text(stringResource(R.string.category_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = categoryName.isNotBlank(),
+                    onClick = {
+                        viewModel.renameCategory(oldName, categoryName)
+                        editingCategory = null
+                    }
+                ) { Text(stringResource(R.string.common_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingCategory = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    deletingCategory?.let { name ->
+        AlertDialog(
+            onDismissRequest = { deletingCategory = null },
+            title = { Text(stringResource(R.string.category_delete_title)) },
+            text = {
+                Text(stringResource(R.string.category_delete_text, name))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteCategory(name)
+                        deletingCategory = null
+                    }
+                ) { Text(stringResource(R.string.common_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingCategory = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ReminderTimeRow(
+    title: String,
+    detail: String,
+    time: Pair<Int, Int>?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onClear: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            text = time?.let { formatResetTime(it.first, it.second) }
+                ?: stringResource(R.string.common_not_set),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (enabled) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+        if (time != null && enabled) {
+            TextButton(onClick = onClear) { Text(stringResource(R.string.common_clear)) }
+        }
     }
 }
 

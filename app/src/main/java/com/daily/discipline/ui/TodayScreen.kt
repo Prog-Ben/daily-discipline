@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.SettingsBrightness
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,14 +43,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.daily.discipline.MainViewModel
+import com.daily.discipline.R
 import com.daily.discipline.data.Task
 import com.daily.discipline.data.ThemeMode
 import com.daily.discipline.data.formatFullDate
+import com.daily.discipline.data.formatResetTime
 import java.util.Calendar
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.longPressDraggableHandle
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * The Today screen: the whole Phase 1 app.
@@ -71,6 +79,9 @@ fun TodayScreen(
     val themeMode by viewModel.themeMode.collectAsState()
     val showCompletedTasks by viewModel.showCompletedTasks.collectAsState()
     val reminderNotice by viewModel.reminderNotice.collectAsState()
+    val resetHour by viewModel.resetHour.collectAsState()
+    val resetMinute by viewModel.resetMinute.collectAsState()
+    val reminderTaskIds by viewModel.reminderTaskIds.collectAsState()
 
     val incomplete = tasks.filter { !it.isCompleted }
     val completed = tasks.filter { it.isCompleted }
@@ -82,12 +93,46 @@ fun TodayScreen(
     var editingTask by remember { mutableStateOf<Task?>(null) }
     var reminderTask by remember { mutableStateOf<Task?>(null) }
     var completedExpanded by rememberSaveable { mutableStateOf(true) }
+    // Reorder mode: drag handles appear on incomplete tasks. Only the
+    // incomplete list is reorderable — completed tasks keep their order.
+    // Moves are keyed by task id (the LazyColumn item keys), so the
+    // header items above the list cannot shift the math. This follows
+    // the library README exactly: the reorderable state wraps a plain
+    // LazyListState, the LazyColumn uses that state, and the drag
+    // handle is Modifier.longPressDraggableHandle() inside the
+    // ReorderableItem scope — there is no .reorderable() modifier and
+    // no detectReorderAfterLongPress in this library.
+    var reorderMode by rememberSaveable { mutableStateOf(false) }
+    val lazyListState = rememberLazyListState()
+    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        val fromId = from.key as? Long
+        val toId = to.key as? Long
+        if (fromId != null && toId != null) viewModel.moveTask(fromId, toId)
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Daily Discipline") },
+                title = { Text(stringResource(R.string.today_title)) },
                 actions = {
+                    IconButton(
+                        onClick = { reorderMode = !reorderMode },
+                        content = {
+                            Icon(
+                                Icons.Filled.Reorder,
+                                contentDescription = if (reorderMode) {
+                                    stringResource(R.string.today_done_reordering)
+                                } else {
+                                    stringResource(R.string.today_reorder)
+                                },
+                                tint = if (reorderMode) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    )
                     IconButton(
                         onClick = { viewModel.setThemeMode(themeMode.next()) },
                         content = {
@@ -97,7 +142,9 @@ fun TodayScreen(
                                     ThemeMode.DARK -> Icons.Filled.DarkMode
                                     ThemeMode.SYSTEM -> Icons.Filled.SettingsBrightness
                                 },
-                                contentDescription = "Theme: ${themeMode.displayName()} (tap to change)"
+                                contentDescription = stringResource(
+                                    R.string.today_theme_desc, themeMode.displayName()
+                                )
                             )
                         }
                     )
@@ -106,7 +153,7 @@ fun TodayScreen(
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Add task")
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.today_add_task))
             }
         },
         bottomBar = {
@@ -114,6 +161,7 @@ fun TodayScreen(
         }
     ) { innerPadding ->
         LazyColumn(
+            state = lazyListState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -135,13 +183,13 @@ fun TodayScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "$done / $total completed",
+                        text = stringResource(R.string.today_completed_count, done, total),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = "$percent%",
+                        text = stringResource(R.string.today_percent, percent),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -161,7 +209,10 @@ fun TodayScreen(
             }
             item {
                 Text(
-                    text = "Your checklist resets automatically every day at 12:00 AM.",
+                    text = stringResource(
+                        R.string.today_reset_text,
+                        formatResetTime(resetHour, resetMinute)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -189,7 +240,7 @@ fun TodayScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             TextButton(onClick = { viewModel.clearReminderNotice() }) {
-                                Text("OK")
+                                Text(stringResource(R.string.common_ok))
                             }
                         }
                     }
@@ -198,7 +249,7 @@ fun TodayScreen(
 
             item {
                 Text(
-                    text = "Incomplete (${incomplete.size})",
+                    text = stringResource(R.string.today_incomplete, incomplete.size),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 12.dp)
@@ -208,9 +259,9 @@ fun TodayScreen(
                 item {
                     Text(
                         text = if (total == 0) {
-                            "No tasks yet. Tap + to add one."
+                            stringResource(R.string.today_no_tasks)
                         } else {
-                            "All done for today — nice work."
+                            stringResource(R.string.today_all_done)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -222,13 +273,25 @@ fun TodayScreen(
                 }
             }
             items(incomplete, key = { it.id }) { task ->
-                TaskRow(
-                    task = task,
-                    onToggle = { viewModel.toggleTask(it) },
-                    onRename = { editingTask = it },
-                    onDelete = { viewModel.deleteTask(it) },
-                    onSetReminder = { reminderTask = it }
-                )
+                ReorderableItem(reorderableState, key = task.id) { _ ->
+                    TaskRow(
+                        task = task,
+                        onToggle = { viewModel.toggleTask(it) },
+                        onRename = { editingTask = it },
+                        onDelete = { viewModel.deleteTask(it) },
+                        onSetReminder = { reminderTask = it },
+                        hasReminder = task.id in reminderTaskIds,
+                        onCancelReminder = { viewModel.cancelTaskReminder(it) },
+                        // longPressDraggableHandle only resolves inside
+                        // the ReorderableItem scope — that is why it is
+                        // built here, not inside TaskRow.
+                        dragHandleModifier = if (reorderMode) {
+                            Modifier.longPressDraggableHandle()
+                        } else {
+                            Modifier
+                        }
+                    )
+                }
             }
 
             // The Completed section is hidden entirely when the user
@@ -244,7 +307,7 @@ fun TodayScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Completed (${completed.size})",
+                            text = stringResource(R.string.today_completed, completed.size),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
@@ -256,9 +319,9 @@ fun TodayScreen(
                                 Icons.Filled.KeyboardArrowDown
                             },
                             contentDescription = if (completedExpanded) {
-                                "Collapse completed tasks"
+                                stringResource(R.string.today_collapse_completed)
                             } else {
-                                "Expand completed tasks"
+                                stringResource(R.string.today_expand_completed)
                             }
                         )
                     }
@@ -267,7 +330,7 @@ fun TodayScreen(
                     if (completed.isEmpty()) {
                         item {
                             Text(
-                                text = "Nothing completed yet today.",
+                                text = stringResource(R.string.today_nothing_completed),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier
@@ -283,7 +346,9 @@ fun TodayScreen(
                             onToggle = { viewModel.toggleTask(it) },
                             onRename = { editingTask = it },
                             onDelete = { viewModel.deleteTask(it) },
-                            onSetReminder = { reminderTask = it }
+                            onSetReminder = { reminderTask = it },
+                            hasReminder = task.id in reminderTaskIds,
+                            onCancelReminder = { viewModel.cancelTaskReminder(it) }
                         )
                     }
                 }
@@ -292,7 +357,7 @@ fun TodayScreen(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Small steps. Every day.",
+                    text = stringResource(R.string.today_motto),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
@@ -305,8 +370,10 @@ fun TodayScreen(
     if (showAddDialog) {
         AddTaskDialog(
             onDismiss = { showAddDialog = false },
-            onSave = { title, description, category, priority ->
-                viewModel.addTask(title, description, category, priority)
+            onSave = { title, description, category, priority, isRecurring, targetMinutes ->
+                viewModel.addTask(
+                    title, description, category, priority, isRecurring, targetMinutes
+                )
                 showAddDialog = false
             }
         )
@@ -316,8 +383,11 @@ fun TodayScreen(
         AddTaskDialog(
             existing = task,
             onDismiss = { editingTask = null },
-            onSave = { title, description, category, priority ->
-                viewModel.updateTask(task, title, description, category, priority)
+            onSave = { title, description, category, priority, isRecurring, targetMinutes ->
+                viewModel.updateTask(
+                    task, title, description, category, priority,
+                    isRecurring, targetMinutes
+                )
                 editingTask = null
             }
         )
@@ -331,7 +401,7 @@ fun TodayScreen(
             add(Calendar.HOUR_OF_DAY, 1)
         }
         AppTimePickerDialog(
-            title = "Set reminder",
+            title = stringResource(R.string.today_set_reminder),
             initialHour = initial.get(Calendar.HOUR_OF_DAY),
             initialMinute = initial.get(Calendar.MINUTE),
             onDismiss = { reminderTask = null },

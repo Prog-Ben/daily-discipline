@@ -25,5 +25,11 @@ data class Task(
     /** Epoch milliseconds when the task was completed, null when not completed. */
     val completedAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    /**
+     * Optional daily time target in minutes (Phase 4). Null means "no
+     * target set" — the Insights "Planned vs actual" rows say so
+     * honestly instead of inventing one.
+     */
+    val targetMinutes: Int? = null
 )

@@ -5,11 +5,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.daily.discipline.data.ActiveTimer
 import com.daily.discipline.data.ManualEntryResult
+import com.daily.discipline.data.SettingsStore
 import com.daily.discipline.data.Task
 import com.daily.discipline.data.TaskRepository
 import com.daily.discipline.data.TimeRepository
 import com.daily.discipline.data.TimeSession
-import com.daily.discipline.data.millisUntilMidnight
+import com.daily.discipline.data.appDayKey
+import com.daily.discipline.data.millisUntilReset
 import com.daily.discipline.data.todayKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,18 +47,33 @@ sealed interface ManualEntryPreview {
  */
 class TimeViewModel(
     private val timeRepository: TimeRepository,
-    private val taskRepository: TaskRepository
+    private val taskRepository: TaskRepository,
+    private val settings: SettingsStore
 ) : ViewModel() {
 
     val activeTimer: StateFlow<ActiveTimer?> = timeRepository.activeTimer
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /**
-     * Today's day key, refreshed by the midnight watcher below so the
-     * list follows the day even when the app stays open across midnight
-     * (same pattern as MainViewModel's task rollover).
+     * Today's day key, refreshed by the reset watcher below so the
+     * list follows the app day even when the app stays open across
+     * the reset moment (same pattern as MainViewModel's task
+     * rollover). It starts as the calendar day and is corrected to
+     * the reset-aware app day as soon as Settings loads — the two
+     * only differ between midnight and a non-midnight reset time.
      */
     private val _today = MutableStateFlow(todayKey())
+
+    /** The current app-day key, for screens that need it (Home). */
+    val today: StateFlow<String> = _today.asStateFlow()
+
+    /** Effective time categories, from Settings (editable, Phase 4). */
+    val categories: StateFlow<List<String>> = settings.timeCategories
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            com.daily.discipline.data.TimeCategories.DEFAULTS
+        )
 
     val todaySessions: StateFlow<List<TimeSession>> = _today
         .flatMapLatest { day -> timeRepository.sessionsForDay(day) }
@@ -69,10 +86,28 @@ class TimeViewModel(
     val timerError: StateFlow<String?> = _timerError.asStateFlow()
 
     init {
+        // Correct the day key to the reset-aware app day as soon as
+        // the stored reset time loads.
+        viewModelScope.launch {
+            _today.value = appDayKey(
+                System.currentTimeMillis(),
+                settings.resetHour(),
+                settings.resetMinute()
+            )
+        }
         viewModelScope.launch {
             while (true) {
-                delay(millisUntilMidnight())
-                _today.value = todayKey()
+                delay(
+                    millisUntilReset(
+                        settings.resetHour(),
+                        settings.resetMinute()
+                    )
+                )
+                _today.value = appDayKey(
+                    System.currentTimeMillis(),
+                    settings.resetHour(),
+                    settings.resetMinute()
+                )
             }
         }
     }
@@ -126,11 +161,13 @@ class TimeViewModel(
         description: String?,
         category: String?,
         priority: Int,
-        onCreated: (Long) -> Unit
+        onCreated: (Long) -> Unit,
+        isRecurring: Boolean = true,
+        targetMinutes: Int? = null
     ) {
         viewModelScope.launch {
             val id = taskRepository.addTaskReturningId(
-                title, description, category, priority
+                title, description, category, priority, isRecurring, targetMinutes
             )
             onCreated(id)
         }
@@ -207,12 +244,13 @@ class TimeViewModel(
 
 class TimeViewModelFactory(
     private val timeRepository: TimeRepository,
-    private val taskRepository: TaskRepository
+    private val taskRepository: TaskRepository,
+    private val settings: SettingsStore
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(TimeViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return TimeViewModel(timeRepository, taskRepository) as T
+            return TimeViewModel(timeRepository, taskRepository, settings) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

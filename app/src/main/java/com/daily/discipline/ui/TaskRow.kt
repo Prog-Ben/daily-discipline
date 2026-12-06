@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AlarmOff
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -32,17 +34,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.daily.discipline.R
 import com.daily.discipline.data.Task
 import com.daily.discipline.data.formatTime
 
 /** "High" / "Medium" / "Low" / "" for the priority stored on a task. */
+@Composable
 fun priorityLabel(priority: Int): String = when (priority) {
-    1 -> "Low"
-    2 -> "Medium"
-    3 -> "High"
+    1 -> stringResource(R.string.priority_low)
+    2 -> stringResource(R.string.priority_medium)
+    3 -> stringResource(R.string.priority_high)
     else -> ""
 }
 
@@ -52,6 +57,9 @@ fun priorityLabel(priority: Int): String = when (priority) {
  * Tap anywhere (or the checkbox) to toggle it. The ⋮ button — or a
  * long-press — opens a small menu with Rename, Set reminder and Delete.
  * Completed tasks show their completion time and a line through the title.
+ * When [dragHandleModifier] is non-empty (reorder mode on the Today
+ * screen), a drag handle appears at the left edge; dragging it moves
+ * the task within the incomplete list.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -61,6 +69,9 @@ fun TaskRow(
     onRename: (Task) -> Unit,
     onDelete: (Task) -> Unit,
     onSetReminder: (Task) -> Unit = {},
+    hasReminder: Boolean = false,
+    onCancelReminder: (Task) -> Unit = {},
+    dragHandleModifier: Modifier = Modifier,
     modifier: Modifier = Modifier
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -88,6 +99,17 @@ fun TaskRow(
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Drag handle, shown only in reorder mode. It is a
+                // plain icon; the Today screen supplies the reorder
+                // gesture modifier for it.
+                if (dragHandleModifier != Modifier) {
+                    Icon(
+                        Icons.Filled.DragIndicator,
+                        contentDescription = stringResource(R.string.task_drag_reorder),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = dragHandleModifier
+                    )
+                }
                 Checkbox(
                     checked = task.isCompleted,
                     onCheckedChange = { onToggle(task) },
@@ -128,9 +150,18 @@ fun TaskRow(
                         if (!task.category.isNullOrBlank()) add(task.category)
                         val label = priorityLabel(task.priority)
                         if (label.isNotEmpty()) add(label)
+                        task.targetMinutes?.let {
+                            add(stringResource(R.string.task_target, it))
+                        }
                         if (task.isCompleted) {
                             val at = task.completedAt
-                            add(if (at != null) "Completed ${formatTime(at)}" else "Completed")
+                            add(
+                                if (at != null) {
+                                    stringResource(R.string.task_completed_at, formatTime(at))
+                                } else {
+                                    stringResource(R.string.task_completed)
+                                }
+                            )
                         }
                     }.joinToString(" · ")
                     if (meta.isNotEmpty()) {
@@ -146,7 +177,7 @@ fun TaskRow(
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(
                         Icons.Filled.MoreVert,
-                        contentDescription = "Task options"
+                        contentDescription = stringResource(R.string.task_options)
                     )
                 }
             }
@@ -157,7 +188,7 @@ fun TaskRow(
             onDismissRequest = { menuOpen = false }
         ) {
             DropdownMenuItem(
-                text = { Text("Rename") },
+                text = { Text(stringResource(R.string.task_rename)) },
                 onClick = {
                     menuOpen = false
                     onRename(task)
@@ -165,15 +196,25 @@ fun TaskRow(
                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) }
             )
             DropdownMenuItem(
-                text = { Text("Set reminder") },
+                text = { Text(stringResource(R.string.task_set_reminder)) },
                 onClick = {
                     menuOpen = false
                     onSetReminder(task)
                 },
                 leadingIcon = { Icon(Icons.Filled.Alarm, contentDescription = null) }
             )
+            if (hasReminder) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.task_cancel_reminder)) },
+                    onClick = {
+                        menuOpen = false
+                        onCancelReminder(task)
+                    },
+                    leadingIcon = { Icon(Icons.Filled.AlarmOff, contentDescription = null) }
+                )
+            }
             DropdownMenuItem(
-                text = { Text("Delete") },
+                text = { Text(stringResource(R.string.task_delete)) },
                 onClick = {
                     menuOpen = false
                     showDeleteConfirm = true
@@ -186,18 +227,20 @@ fun TaskRow(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete task?") },
-            text = { Text("\"${task.title}\" will be removed from today. Past days in history are not affected.") },
+            title = { Text(stringResource(R.string.task_delete_title)) },
+            text = { Text(stringResource(R.string.task_delete_text, task.title)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showDeleteConfirm = false
                         onDelete(task)
                     }
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
             }
         )
     }

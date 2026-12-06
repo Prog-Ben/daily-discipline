@@ -29,8 +29,8 @@ interface TaskDao {
     suspend fun delete(task: Task)
 
     /** Clears every completion for the new day. Titles and order are kept. */
-    @Query("UPDATE tasks SET isCompleted = 0, completedAt = NULL")
-    suspend fun resetAll()
+    @Query("UPDATE tasks SET isCompleted = 0, completedAt = NULL WHERE isRecurring = 1")
+    suspend fun resetRecurring()
 
     /** How many tasks carry the given category (used for the demo marker). */
     @Query("SELECT COUNT(*) FROM tasks WHERE category = :category")

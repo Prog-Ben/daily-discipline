@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  User-visible strings (Phase 4). The app used to hardcode these in the
+  Compose screens; they now live here so they can be translated and
+  reviewed in one place. Strings that are built in ViewModels or in the
+  data layer (reminder notices, validation reasons) are still plain
+  Kotlin strings — Compose stringResource() is not available there —
+  and the Onboarding / DemoChoice screens keep their brief-quoted copy
+  in code so the 026f88b layout fix stays untouched.
+-->
+<resources>
+    <string name="app_name">Daily Discipline</string>
+
+    <!-- Common -->
+    <string name="common_ok">OK</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_save">Save</string>
+    <string name="common_add">Add</string>
+    <string name="common_remove">Remove</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_not_set">Not set</string>
+
+    <!-- Destinations -->
+    <string name="dest_today">Today</string>
+    <string name="dest_time">Time</string>
+    <string name="dest_insights">Insights</string>
+
+    <!-- Today screen -->
+    <string name="today_title">Daily Discipline</string>
+    <string name="today_reset_text">Your checklist resets automatically every day at %1$s.</string>
+    <string name="today_completed_count">%1$d / %2$d completed</string>
+    <string name="today_percent">%1$d%%</string>
+    <string name="today_incomplete">Incomplete (%1$d)</string>
+    <string name="today_completed">Completed (%1$d)</string>
+    <string name="today_no_tasks">No tasks yet. Tap + to add one.</string>
+    <string name="today_all_done">All done for today — nice work.</string>
+    <string name="today_nothing_completed">Nothing completed yet today.</string>
+    <string name="today_motto">Small steps. Every day.</string>
+    <string name="today_add_task">Add task</string>
+    <string name="today_reorder">Reorder tasks</string>
+    <string name="today_done_reordering">Done reordering</string>
+    <string name="today_collapse_completed">Collapse completed tasks</string>
+    <string name="today_expand_completed">Expand completed tasks</string>
+    <string name="today_theme_desc">Theme: %1$s (tap to change)</string>
+    <string name="today_set_reminder">Set reminder</string>
+
+    <!-- Task row -->
+    <string name="task_options">Task options</string>
+    <string name="task_rename">Rename</string>
+    <string name="task_set_reminder">Set reminder</string>
+    <string name="task_cancel_reminder">Cancel reminder</string>
+    <string name="task_delete">Delete</string>
+    <string name="task_delete_title">Delete task?</string>
+    <string name="task_delete_text">\"%1$s\" will be removed from today. Past days in history are not affected.</string>
+    <string name="task_drag_reorder">Drag to reorder</string>
+    <string name="task_target">Target %1$dm</string>
+    <string name="task_completed_at">Completed %1$s</string>
+    <string name="task_completed">Completed</string>
+    <string name="priority_low">Low</string>
+    <string name="priority_medium">Medium</string>
+    <string name="priority_high">High</string>
+
+    <!-- Add / edit task dialog -->
+    <string name="add_task_title">Add task</string>
+    <string name="edit_task_title">Edit task</string>
+    <string name="task_title_label">Title</string>
+    <string name="task_description_label">Description (optional)</string>
+    <string name="task_category_label">Category (optional)</string>
+    <string name="task_priority_label">Priority</string>
+    <string name="priority_none">None</string>
+    <string name="task_repeat_daily">Repeat every day</string>
+    <string name="task_repeat_detail">One-time tasks do not come back tomorrow once done.</string>
+    <string name="task_target_label">Daily time target, minutes (optional)</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_daily_reset">Daily reset</string>
+    <string name="settings_task_preferences">Task preferences</string>
+    <string name="show_completed_title">Show completed tasks</string>
+    <string name="show_completed_detail">When off, the Completed section is hidden on the Today screen. Your completed tasks are still counted.</string>
+    <string name="settings_categories">Categories</string>
+    <string name="settings_data_management">Data management</string>
+    <string name="settings_demo_mode">Demo mode</string>
+    <string name="settings_welcome_tour">Welcome tour</string>
+    <string name="settings_help">Help &amp; tutorials</string>
+    <string name="settings_about">About</string>
+    <string name="settings_privacy">Privacy policy</string>
+    <string name="settings_terms">Terms and conditions</string>
+    <string name="theme_system">System — follows your phone</string>
+    <string name="theme_system_detail">Your phone is in %1$s mode, so the app is %2$s.</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="notif_master_title">Reminders and notifications</string>
+    <string name="notif_master_detail">Master switch for reminders. Turning it off cancels all scheduled reminders; turning it back on restores them.</string>
+    <string name="reminder_daily_title">Daily reminder</string>
+    <string name="reminder_daily_detail">A nudge to check your tasks.</string>
+    <string name="reminder_morning_title">Morning summary</string>
+    <string name="reminder_morning_detail">Your tasks for the day, each morning.</string>
+    <string name="reminder_evening_title">Evening review</string>
+    <string name="reminder_evening_detail">A look back at what you finished today.</string>
+    <string name="reminder_daily_time_title">Daily reminder time</string>
+    <string name="reminder_morning_time_title">Morning summary time</string>
+    <string name="reminder_evening_time_title">Evening review time</string>
+    <string name="reset_time_title">Daily reset time</string>
+    <string name="reset_time_detail">Now %1$s — your checklist resets at this time every day, and yesterday is kept in History. Tap to change.</string>
+    <string name="reset_time_picker_title">Daily reset time</string>
+    <string name="category_new_label">New category</string>
+    <string name="category_add">Add category</string>
+    <string name="category_rename_title">Rename category</string>
+    <string name="category_name_label">Category name</string>
+    <string name="category_delete_title">Delete category?</string>
+    <string name="category_delete_text">\"%1$s\" will no longer appear as a choice. Time already tracked under it is not affected.</string>
+    <string name="category_rename_desc">Rename %1$s</string>
+    <string name="category_delete_desc">Delete %1$s</string>
+    <string name="demo_info">Demo tasks are sample tasks, always marked as Demo. They never count toward your statistics.</string>
+    <string name="demo_remove_title">Remove all demo data</string>
+    <string name="demo_remove_detail">Deletes the sample tasks. Your own tasks are not affected.</string>
+    <string name="demo_add_title">Add the sample tasks</string>
+    <string name="demo_add_detail">Try the app with three sample tasks, marked as Demo. You can remove them any time.</string>
+    <string name="demo_removed">Demo tasks removed.</string>
+    <string name="demo_remove_confirm_title">Remove all demo data?</string>
+    <string name="demo_remove_confirm_text">The sample tasks will be deleted. Your own tasks, history and tracked time are not affected.</string>
+    <string name="tour_replay_title">Replay introduction</string>
+    <string name="tour_replay_detail">See the welcome tour again.</string>
+    <string name="help_title">How things work</string>
+    <string name="help_detail">Add a task: tap + on the Today screen. Complete a task: tap it once. Rename or delete a task: tap the ⋮ button on a task, or hold it. Track time: use the stopwatch on the Time screen, or add time by hand. Your progress: see the Insights screen. Your past days: see the History screen. Your data: back it up from Data management above.</string>
+    <string name="about_app">Daily Discipline</string>
+    <string name="about_version">Version 1.0</string>
+    <string name="about_motto">Small steps. Every day.</string>
+    <string name="privacy_text">Your data stays on your device. Daily Discipline has no account, no sign-in and no cloud storage. Nothing you type is sent anywhere. A backup is a file you choose to save, and it stays wherever you put it. No advertising and no tracking.</string>
+    <string name="terms_text">Daily Discipline is provided as-is for personal use. Your tasks, history and tracked time belong to you. Keep a backup of anything important: uninstalling the app deletes its data, and a lost backup password cannot be recovered.</string>
+    <string name="data_mgmt_title">Export &amp; import your data</string>
+    <string name="data_mgmt_detail">Back up everything, or restore a backup.</string>
+    <string name="data_mgmt_open">Open data management</string>
+
+    <!-- Home screen -->
+    <string name="home_title">Daily Discipline</string>
+    <string name="home_greeting_night">Good night</string>
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_today_progress">Today\'s progress</string>
+    <string name="home_no_tasks">No tasks yet — tap Today to add your first one.</string>
+    <string name="home_tasks_count">%1$d / %2$d tasks</string>
+    <string name="home_current_streak">Current streak</string>
+    <string name="home_streak_one">1 day</string>
+    <string name="home_streak_days">%1$d days</string>
+    <string name="home_tracked_today">Tracked today</string>
+    <string name="home_quick_actions">Quick actions</string>
+    <string name="home_add_first_task">Add your first task</string>
+    <string name="home_open_checklist">Open today\'s checklist</string>
+    <string name="home_motto">Small steps. Every day.</string>
+
+    <!-- Time screen -->
+    <string name="time_title">Time</string>
+    <string name="time_no_sessions">No time tracked today yet. Start the stopwatch or add a session manually.</string>
+    <string name="time_activity_label">Activity</string>
+    <string name="time_today">Today</string>
+    <string name="time_add_session">Add time manually</string>
+    <string name="time_start">Start</string>
+    <string name="time_pause">Pause</string>
+    <string name="time_resume">Resume</string>
+    <string name="time_stop">Stop</string>
+    <string name="time_no_task">No task</string>
+    <string name="time_add_task">Add a new task…</string>
+    <string name="time_tracked_line">Tracked %1$s · untracked %2$s of 24h</string>
+    <string name="time_by_category">By category</string>
+    <string name="time_today_sessions">Today\'s sessions (%1$d)</string>
+    <string name="time_stopwatch">Stopwatch</string>
+    <string name="time_link_task_optional">Link to task (optional)</string>
+    <string name="time_paused">Paused</string>
+    <string name="time_task_link">Task: %1$s</string>
+    <string name="time_started">Started %1$s</string>
+    <string name="time_running">Running</string>
+    <string name="time_edit_session">Edit session</string>
+    <string name="time_delete_session_desc">Delete session</string>
+    <string name="time_delete_session_title">Delete session?</string>
+    <string name="time_delete_session_text">\"%1$s\" (%2$s) will be removed from today.</string>
+    <string name="time_discard_title">Discard timer?</string>
+    <string name="time_discard_text">The running timer will be thrown away without saving a session.</string>
+    <string name="common_discard">Discard</string>
+
+    <!-- Insights screen -->
+    <string name="insights_title">Insights</string>
+    <string name="insights_day">Day</string>
+    <string name="insights_week">Week</string>
+    <string name="insights_month">Month</string>
+    <string name="insights_completion_day">Today\'s completion</string>
+    <string name="insights_completion_week">This week\'s completion</string>
+    <string name="insights_completion_month">This month\'s completion</string>
+    <string name="insights_no_data">No data for this period yet.</string>
+    <string name="insights_current_streak">Current streak</string>
+    <string name="insights_best_streak">Best streak</string>
+    <string name="insights_total_completed">Total completed</string>
+    <string name="insights_total_done_count">%1$d tasks</string>
+    <string name="insights_tracked_day">Tracked today</string>
+    <string name="insights_tracked_week">Tracked this week</string>
+    <string name="insights_tracked_month">Tracked this month</string>
+    <string name="insights_planned_vs_actual">Planned vs actual</string>
+    <string name="insights_no_target">No target set</string>
+    <string name="insights_no_tracked">No tracked time in this period yet.</string>
+    <string name="insights_target_line">Target %1$s · %2$s%3$s</string>
+    <string name="insights_time_by_category">Time by category</string>
+    <string name="insights_study_work">Study &amp; work</string>
+    <string name="insights_study_work_line">Study %1$s · Work %2$s · Combined %3$s</string>
+    <string name="insights_habit_consistency">Habit consistency</string>
+    <string name="insights_no_history">No history yet. Consistency appears after a few days of checkmarks.</string>
+    <string name="insights_last_5_weeks">Last 5 weeks</string>
+    <string name="insights_no_data_label">No data</string>
+    <string name="insights_less">Less</string>
+    <string name="insights_more">More</string>
+
+    <!-- Manual entry dialog -->
+    <string name="manual_entry_title">Add time manually</string>
+    <string name="manual_edit_title">Edit session</string>
+    <string name="manual_activity_label">Activity</string>
+    <string name="manual_category_label">Category</string>
+    <string name="manual_date_label">Date</string>
+    <string name="manual_start_label">Start time</string>
+    <string name="manual_end_section">End</string>
+    <string name="manual_end_label">End time</string>
+    <string name="manual_end_note">The end time is on the same day. For a session that runs past midnight, use Duration instead.</string>
+    <string name="manual_duration_label">Duration</string>
+    <string name="manual_hours">Hours</string>
+    <string name="manual_minutes">Minutes</string>
+    <string name="manual_overlap_title">This overlaps with:</string>
+    <string name="manual_overlap_note">Totals will not double-count the overlapping time.</string>
+    <string name="manual_save_anyway">Save anyway</string>
+</resources>

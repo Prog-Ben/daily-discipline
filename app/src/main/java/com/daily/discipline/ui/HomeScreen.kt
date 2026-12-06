@@ -33,16 +33,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.daily.discipline.InsightsViewModel
 import com.daily.discipline.MainViewModel
+import com.daily.discipline.R
 import com.daily.discipline.TimeViewModel
 import com.daily.discipline.data.currentStreak
 import com.daily.discipline.data.formatDurationMillis
 import com.daily.discipline.data.formatFullDate
-import com.daily.discipline.data.todayKey
 import com.daily.discipline.data.totalTrackedTimeForDay
 import java.util.Calendar
 
@@ -74,7 +75,9 @@ fun HomeScreen(
     // time this screen appears — same as the Insights screen.
     LaunchedEffect(Unit) { insightsViewModel.refresh() }
 
-    val today = todayKey()
+    // The app-day key, reset-aware (Phase 4), from the view model —
+    // the streak and today's totals must follow the reset time.
+    val today by insightsViewModel.today.collectAsState()
     val total = tasks.size
     val done = tasks.count { it.isCompleted }
     val percent = if (total == 0) 0 else done * 100 / total
@@ -82,7 +85,7 @@ fun HomeScreen(
     val trackedToday = totalTrackedTimeForDay(today, sessions)
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Daily Discipline") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.home_title)) }) },
         bottomBar = {
             AppBottomBar(current = currentDestination, onSelect = onDestinationSelected)
         }
@@ -101,7 +104,7 @@ fun HomeScreen(
         ) {
             item {
                 Text(
-                    text = greetingForHour(),
+                    text = stringResource(greetingForHour()),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp)
@@ -129,26 +132,28 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Today's progress",
+                            text = stringResource(R.string.home_today_progress),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         if (total == 0) {
                             Text(
-                                text = "No tasks yet — tap Today to add your first one.",
+                                text = stringResource(R.string.home_no_tasks),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "$done / $total tasks",
+                                    text = stringResource(
+                                        R.string.home_tasks_count, done, total
+                                    ),
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = "$percent%",
+                                    text = stringResource(R.string.today_percent, percent),
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -173,12 +178,16 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     HomeStatCard(
-                        label = "Current streak",
-                        value = if (streak == 1) "1 day" else "$streak days",
+                        label = stringResource(R.string.home_current_streak),
+                        value = if (streak == 1) {
+                            stringResource(R.string.home_streak_one)
+                        } else {
+                            stringResource(R.string.home_streak_days, streak)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     HomeStatCard(
-                        label = "Tracked today",
+                        label = stringResource(R.string.home_tracked_today),
                         value = formatDurationMillis(trackedToday),
                         modifier = Modifier.weight(1f)
                     )
@@ -186,7 +195,7 @@ fun HomeScreen(
             }
             item {
                 Text(
-                    text = "Quick actions",
+                    text = stringResource(R.string.home_quick_actions),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 12.dp)
@@ -206,7 +215,7 @@ fun HomeScreen(
                             contentDescription = null,
                             modifier = Modifier.padding(end = 4.dp)
                         )
-                        Text("Today")
+                        Text(stringResource(R.string.dest_today))
                     }
                     OutlinedButton(
                         onClick = { onDestinationSelected(Destination.TIME) },
@@ -217,7 +226,7 @@ fun HomeScreen(
                             contentDescription = null,
                             modifier = Modifier.padding(end = 4.dp)
                         )
-                        Text("Time")
+                        Text(stringResource(R.string.dest_time))
                     }
                     OutlinedButton(
                         onClick = { onDestinationSelected(Destination.INSIGHTS) },
@@ -228,7 +237,7 @@ fun HomeScreen(
                             contentDescription = null,
                             modifier = Modifier.padding(end = 4.dp)
                         )
-                        Text("Insights")
+                        Text(stringResource(R.string.dest_insights))
                     }
                 }
             }
@@ -237,13 +246,19 @@ fun HomeScreen(
                     onClick = { onDestinationSelected(Destination.TODAY) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (total == 0) "Add your first task" else "Open today's checklist")
+                    Text(
+                    if (total == 0) {
+                        stringResource(R.string.home_add_first_task)
+                    } else {
+                        stringResource(R.string.home_open_checklist)
+                    }
+                )
                 }
             }
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Small steps. Every day.",
+                    text = stringResource(R.string.home_motto),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
@@ -254,14 +269,14 @@ fun HomeScreen(
     }
 }
 
-/** "Good morning" / "Good afternoon" / "Good evening" / "Good night". */
-private fun greetingForHour(): String = when (
+/** String resource for the time-of-day greeting. */
+private fun greetingForHour(): Int = when (
     Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
 ) {
-    in 0..4 -> "Good night"
-    in 5..11 -> "Good morning"
-    in 12..16 -> "Good afternoon"
-    else -> "Good evening"
+    in 0..4 -> R.string.home_greeting_night
+    in 5..11 -> R.string.home_greeting_morning
+    in 12..16 -> R.string.home_greeting_afternoon
+    else -> R.string.home_greeting_evening
 }
 
 @Composable

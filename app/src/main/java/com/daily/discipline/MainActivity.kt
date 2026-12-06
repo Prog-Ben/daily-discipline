@@ -77,7 +77,12 @@ class MainActivity : ComponentActivity() {
             applicationContext,
             AppDatabase::class.java,
             "daily-discipline.db"
-        ).build()
+        )
+            // v1 → v2 adds the nullable targetMinutes column. A real
+            // Migration, never a destructive fallback: an upgrade must
+            // never wipe the user's tasks and history.
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .build()
         val settings = SettingsStore(applicationContext)
         val repository = TaskRepository(database, settings, applicationContext)
         val reminderDatabase = Room.databaseBuilder(
@@ -96,14 +101,16 @@ class MainActivity : ComponentActivity() {
             TimeDatabase::class.java,
             "daily-discipline-time.db"
         ).build()
-        val timeRepository = TimeRepository(timeDatabase)
+        val timeRepository = TimeRepository(timeDatabase, settings)
         timeViewModel = ViewModelProvider(
             this,
-            TimeViewModelFactory(timeRepository, repository)
+            TimeViewModelFactory(timeRepository, repository, settings)
         )[TimeViewModel::class.java]
         insightsViewModel = ViewModelProvider(
             this,
-            InsightsViewModelFactory(repository, database.dayRecordDao(), timeRepository)
+            InsightsViewModelFactory(
+                repository, database.dayRecordDao(), timeRepository, settings
+            )
         )[InsightsViewModel::class.java]
         historyViewModel = ViewModelProvider(
             this,

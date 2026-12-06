@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,9 +27,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.daily.discipline.ManualEntryPreview
+import com.daily.discipline.R
 import com.daily.discipline.TimeViewModel
 import com.daily.discipline.data.ManualEntryResult
 import com.daily.discipline.data.TimeCategories
@@ -38,7 +41,6 @@ import com.daily.discipline.data.formatTime
 import com.daily.discipline.data.hourOf
 import com.daily.discipline.data.millisForDayAndTime
 import com.daily.discipline.data.minuteOf
-import com.daily.discipline.data.todayKey
 import com.daily.discipline.data.utcDateKey
 import com.daily.discipline.data.utcMillisForDayKey
 import kotlinx.coroutines.launch
@@ -66,13 +68,15 @@ fun ManualEntryDialog(
     onSaved: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val categories by viewModel.categories.collectAsState()
+    val appToday by viewModel.today.collectAsState()
 
     var activity by remember { mutableStateOf(existing?.activityName ?: "") }
     // No category selected for a new entry: tap a chip to select it,
     // tap it again to undo. Saving with none selected stores "Other".
     // Editing an existing session starts with its saved category.
     var category by remember { mutableStateOf(existing?.category) }
-    var dayKey by remember { mutableStateOf(existing?.dayKey ?: todayKey()) }
+    var dayKey by remember { mutableStateOf(existing?.dayKey ?: appToday) }
     var startHour by remember {
         mutableStateOf(existing?.let { hourOf(it.startMillis) } ?: hourOf(System.currentTimeMillis()))
     }
@@ -196,7 +200,17 @@ fun ManualEntryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Add time manually" else "Edit session") },
+        title = {
+            Text(
+                stringResource(
+                    if (existing == null) {
+                        R.string.manual_entry_title
+                    } else {
+                        R.string.manual_edit_title
+                    }
+                )
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -205,17 +219,20 @@ fun ManualEntryDialog(
                 OutlinedTextField(
                     value = activity,
                     onValueChange = { activity = it; clearWarning() },
-                    label = { Text("Activity") },
+                    label = { Text(stringResource(R.string.manual_activity_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Category", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    stringResource(R.string.manual_category_label),
+                    style = MaterialTheme.typography.labelMedium
+                )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    for (option in TimeCategories.DEFAULTS) {
+                    for (option in categories) {
                         FilterChip(
                             selected = category == option,
                             onClick = {
@@ -227,7 +244,10 @@ fun ManualEntryDialog(
                     }
                 }
 
-                Text("Date", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    stringResource(R.string.manual_date_label),
+                    style = MaterialTheme.typography.labelMedium
+                )
                 OutlinedButton(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth()
@@ -235,7 +255,10 @@ fun ManualEntryDialog(
                     Text(formatShortDate(dayKey), modifier = Modifier.fillMaxWidth())
                 }
 
-                Text("Start time", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    stringResource(R.string.manual_start_label),
+                    style = MaterialTheme.typography.labelMedium
+                )
                 OutlinedButton(
                     onClick = { startPickerOpen = true },
                     modifier = Modifier.fillMaxWidth()
@@ -246,17 +269,20 @@ fun ManualEntryDialog(
                     )
                 }
 
-                Text("End", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    stringResource(R.string.manual_end_section),
+                    style = MaterialTheme.typography.labelMedium
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = mode == EntryMode.END_TIME,
                         onClick = { mode = EntryMode.END_TIME; clearWarning() },
-                        label = { Text("End time") }
+                        label = { Text(stringResource(R.string.manual_end_label)) }
                     )
                     FilterChip(
                         selected = mode == EntryMode.DURATION,
                         onClick = { mode = EntryMode.DURATION; clearWarning() },
-                        label = { Text("Duration") }
+                        label = { Text(stringResource(R.string.manual_duration_label)) }
                     )
                 }
                 if (mode == EntryMode.END_TIME) {
@@ -270,7 +296,7 @@ fun ManualEntryDialog(
                         )
                     }
                     Text(
-                        text = "The end time is on the same day. For a session that runs past midnight, use Duration instead.",
+                        text = stringResource(R.string.manual_end_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -282,7 +308,7 @@ fun ManualEntryDialog(
                         OutlinedTextField(
                             value = durHours,
                             onValueChange = { durHours = it.filter { ch -> ch.isDigit() }.take(3); clearWarning() },
-                            label = { Text("Hours") },
+                            label = { Text(stringResource(R.string.manual_hours)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
@@ -290,7 +316,7 @@ fun ManualEntryDialog(
                         OutlinedTextField(
                             value = durMinutes,
                             onValueChange = { durMinutes = it.filter { ch -> ch.isDigit() }.take(2); clearWarning() },
-                            label = { Text("Minutes") },
+                            label = { Text(stringResource(R.string.manual_minutes)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
@@ -301,7 +327,7 @@ fun ManualEntryDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it; clearWarning() },
-                    label = { Text("Description (optional)") },
+                    label = { Text(stringResource(R.string.task_description_label)) },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -313,7 +339,7 @@ fun ManualEntryDialog(
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                text = "This overlaps with:",
+                                text = stringResource(R.string.manual_overlap_title),
                                 style = MaterialTheme.typography.labelMedium
                             )
                             for (other in overlaps) {
@@ -326,7 +352,7 @@ fun ManualEntryDialog(
                                 )
                             }
                             Text(
-                                text = "Totals will not double-count the overlapping time.",
+                                text = stringResource(R.string.manual_overlap_note),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 4.dp)
@@ -350,16 +376,18 @@ fun ManualEntryDialog(
                 onClick = { savePressed() }
             ) {
                 Text(
-                    when {
-                        pendingSave != null -> "Save anyway"
-                        existing == null -> "Add"
-                        else -> "Save"
-                    }
+                    stringResource(
+                        when {
+                            pendingSave != null -> R.string.manual_save_anyway
+                            existing == null -> R.string.common_add
+                            else -> R.string.common_save
+                        }
+                    )
                 )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 
@@ -376,7 +404,7 @@ fun ManualEntryDialog(
     }
     if (startPickerOpen) {
         AppTimePickerDialog(
-            title = "Start time",
+            title = stringResource(R.string.manual_start_label),
             initialHour = startHour,
             initialMinute = startMinute,
             onDismiss = { startPickerOpen = false },
@@ -390,7 +418,7 @@ fun ManualEntryDialog(
     }
     if (endPickerOpen) {
         AppTimePickerDialog(
-            title = "End time",
+            title = stringResource(R.string.manual_end_label),
             initialHour = endHour,
             initialMinute = endMinute,
             onDismiss = { endPickerOpen = false },

@@ -6,12 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.daily.discipline.data.DayRecord
 import com.daily.discipline.data.DayRecordDao
 import com.daily.discipline.data.DEMO_CATEGORY
+import com.daily.discipline.data.SettingsStore
 import com.daily.discipline.data.Task
 import com.daily.discipline.data.TaskRepository
 import com.daily.discipline.data.TimeRepository
 import com.daily.discipline.data.TimeSession
+import com.daily.discipline.data.appDayKey
 import com.daily.discipline.data.dayKeysBetween
-import com.daily.discipline.data.millisUntilMidnight
+import com.daily.discipline.data.millisUntilReset
 import com.daily.discipline.data.todayKey
 import com.daily.discipline.data.weekDayKeys
 import java.util.Calendar
@@ -19,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -71,7 +74,8 @@ private object SimpleDateFormatHolder {
 class InsightsViewModel(
     taskRepository: TaskRepository,
     private val dayRecordDao: DayRecordDao,
-    private val timeRepository: TimeRepository
+    private val timeRepository: TimeRepository,
+    private val settings: SettingsStore
 ) : ViewModel() {
 
     private val _range = MutableStateFlow(InsightRange.WEEK)
@@ -87,11 +91,16 @@ class InsightsViewModel(
     private val _recordsByDay = MutableStateFlow<Map<String, List<DayRecord>>>(emptyMap())
 
     /**
-     * Today's day key, refreshed by the midnight watcher below so the
-     * ranges and the synthetic today records follow the day even when
-     * the app stays open across midnight.
+     * Today's day key, refreshed by the reset watcher below so the
+     * ranges and the synthetic today records follow the app day even
+     * when the app stays open across the reset moment. It starts as
+     * the calendar day and is corrected to the reset-aware app day as
+     * soon as Settings loads.
      */
     private val _today = MutableStateFlow(todayKey())
+
+    /** The current app-day key, for screens that need it (Home). */
+    val today: StateFlow<String> = _today.asStateFlow()
 
     /**
      * History plus today. Today's live tasks become synthetic DayRecord
@@ -133,9 +142,25 @@ class InsightsViewModel(
     init {
         refresh()
         viewModelScope.launch {
+            _today.value = appDayKey(
+                System.currentTimeMillis(),
+                settings.resetHour(),
+                settings.resetMinute()
+            )
+        }
+        viewModelScope.launch {
             while (true) {
-                delay(millisUntilMidnight())
-                _today.value = todayKey()
+                delay(
+                    millisUntilReset(
+                        settings.resetHour(),
+                        settings.resetMinute()
+                    )
+                )
+                _today.value = appDayKey(
+                    System.currentTimeMillis(),
+                    settings.resetHour(),
+                    settings.resetMinute()
+                )
                 refresh()
             }
         }
@@ -152,12 +177,15 @@ class InsightsViewModel(
 class InsightsViewModelFactory(
     private val taskRepository: TaskRepository,
     private val dayRecordDao: DayRecordDao,
-    private val timeRepository: TimeRepository
+    private val timeRepository: TimeRepository,
+    private val settings: SettingsStore
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(InsightsViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return InsightsViewModel(taskRepository, dayRecordDao, timeRepository) as T
+            return InsightsViewModel(
+                taskRepository, dayRecordDao, timeRepository, settings
+            ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }
