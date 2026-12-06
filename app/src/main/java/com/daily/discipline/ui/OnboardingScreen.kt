@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -106,6 +107,10 @@ fun OnboardingScreen(onFinished: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            // The app draws edge to edge, so without this the bottom row
+            // sits behind the phone's navigation bar and looks cut off,
+            // and Skip sits under the status bar.
+            .safeDrawingPadding()
             .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         Row(
